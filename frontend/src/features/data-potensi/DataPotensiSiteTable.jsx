@@ -27,6 +27,7 @@ import {
   EmptyTitle,
 } from '@/components/ui/empty';
 import { Skeleton } from '@/components/ui/skeleton';
+import { getSiteClassColors } from '@/utils/siteClassColors';
 import {
   Table,
   TableBody,
@@ -90,19 +91,9 @@ function StatusBadge({ value }) {
   return <Badge variant="outline">{asDisplay(value)}</Badge>;
 }
 
-/* ── Site Class colors matching Reporting page ── */
-const CLASS_COLORS = {
-  diamond:  { bg: 'rgba(96, 165, 250, 0.15)',  text: '#60A5FA' },
-  platinum: { bg: 'rgba(168, 162, 158, 0.15)', text: '#A8A29E' },
-  gold:     { bg: 'rgba(251, 191, 36, 0.15)',  text: '#FBBF24' },
-  silver:   { bg: 'rgba(148, 163, 184, 0.15)', text: '#94A3B8' },
-  bronze:   { bg: 'rgba(217, 119, 6, 0.15)',   text: '#D97706' },
-};
-
 function ClassBadge({ value }) {
   const display = asDisplay(value);
-  const key = (value || '').toLowerCase().trim();
-  const colors = CLASS_COLORS[key];
+  const colors = getSiteClassColors(value);
   if (colors) {
     return (
       <Badge

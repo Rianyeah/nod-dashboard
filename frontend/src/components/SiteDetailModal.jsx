@@ -2,6 +2,7 @@ import { useEffect, useRef, useId, useMemo } from 'react';
 import {
   AreaChart,
   Area,
+  LabelList,
   XAxis,
   YAxis,
   Tooltip,
@@ -12,21 +13,24 @@ import {
 import {
   X,
   MapPin,
+  ClipboardList,
   Radio,
   Zap,
   Wifi,
   Server,
   Battery,
   Eye,
-  Shield,
   Database,
   CalendarDays,
 } from 'lucide-react';
 import { formatPayload, formatRevenue } from '../utils/formatters';
+import { getAvailabilityTrendScale } from '../utils/siteAvailabilityTrend';
+import { getSiteClassColors } from '../utils/siteClassColors';
 
 const EMPTY_VALUES = new Set(['', '#N/A', 'N/A', '#REF!', null, undefined]);
 const MONTH_LABELS = ['Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun', 'Jul', 'Agu', 'Sep', 'Okt', 'Nov', 'Des'];
-const CHART_HEIGHT = 68;
+const CHART_HEIGHT = 140;
+const SITE_CLASS_KEYS = ['Site Class', 'site_class'];
 
 const FIELD_GROUPS = [
   {
@@ -47,7 +51,6 @@ const FIELD_GROUPS = [
     title: 'Info Site',
     icon: Radio,
     fields: [
-      ['Class', ['Site Class', 'site_class']],
       ['Type', ['Type Site', 'type_site']],
       ['Category', ['Category Site']],
       ['Status', ['Status Site', 'status_site']],
@@ -55,7 +58,6 @@ const FIELD_GROUPS = [
       ['TP', ['TP']],
       ['Brand Type', ['Brand Type', 'Brand']],
       ['Jumlah Cell', ['jumlah_cell']],
-      // RCA Dominan intentionally removed — shown in "Kualitas Data" section instead
     ],
   },
   {
@@ -66,6 +68,7 @@ const FIELD_GROUPS = [
       ['Band NE', ['Band NE']],
       ['DCS1800', ['DCS1800']],
       ['GSM900', ['GSM900']],
+      ['L700', ['L700']],
       ['L900', ['L900']],
       ['L1800', ['L1800']],
       ['L2100', ['L2100']],
@@ -115,6 +118,7 @@ const FIELD_GROUPS = [
     icon: Server,
     fields: [
       ['Transport Type', ['Transport Type']],
+      ['List Near End', ['List Near End']],
       ['List Far End', ['List Far End']],
       ['Jenis Infra', ['Jenis Infra']],
       ['Kriteria PM Site', ['Kriteria PM Site']],
@@ -135,6 +139,15 @@ const FIELD_GROUPS = [
       ['BBLTI Software', ['bblti_software', 'BBLTI Software']],
       ['Relokasi Battery', ['Relokasi Batt']],
       ['Remark', ['REMARK']],
+    ],
+  },
+  {
+    title: 'Program & PO',
+    icon: ClipboardList,
+    fields: [
+      ['Program Name', ['Program Name']],
+      ['Detail PO dan SOW', ['Detail PO dan SOW']],
+      ['Tanggal Done PO', ['Tanggal done PO']],
     ],
   },
 ];
@@ -173,27 +186,11 @@ function minutesLabel(value) {
   return `${Math.floor(minutes / 60).toLocaleString()} jam ${Math.round(minutes % 60)} min`;
 }
 
-function averageValue(rows, valueKey) {
-  const values = rows
-    .map(row => Number(row[valueKey]))
-    .filter(Number.isFinite);
-
-  if (!values.length) return null;
-  return values.reduce((sum, value) => sum + value, 0) / values.length;
-}
-
 function getAvailColor(v) {
   if (v == null || Number.isNaN(v)) return 'var(--text-muted)';
   if (v >= 99.5) return 'var(--success)';
   if (v >= 95) return 'var(--warning)';
   return 'var(--danger)';
-}
-
-function getStatusLabel(v) {
-  if (v == null || Number.isNaN(v)) return 'No Data';
-  if (v >= 99.5) return 'Healthy';
-  if (v >= 95) return 'Warning';
-  return 'Critical';
 }
 
 function formatPerformancePeriod(trxMonth) {
@@ -230,43 +227,49 @@ function ChartTooltip({ active, payload, labelFormatter }) {
 
 /* ── TrendCard (Recharts-based) ─────────────────────── */
 
-function TrendCard({ title, chartData, accent = 'var(--chart-success)', headlineValue = null, headlinePrefix = '', labelFormatter }) {
+function TrendCard({ title, chartData, accent = 'var(--chart-success)', labelFormatter }) {
   const gradientId = useId();
-  const displayValue = headlineValue;
-  const hasData = chartData.length >= 2;
+  const hasData = chartData.length > 0;
+  const average = hasData
+    ? chartData.reduce((sum, point) => sum + point.value, 0) / chartData.length
+    : null;
+  const { domain, ticks } = getAvailabilityTrendScale(chartData.map((point) => point.value));
 
   return (
     <div data-capture-chart className="rounded-lg border border-[var(--border)] bg-[var(--bg-elevated)] p-3">
       <div className="mb-2 grid grid-cols-[minmax(0,1fr)_auto] items-start gap-3">
         <h3 className="min-w-0 text-[10px] font-black uppercase tracking-[0.12em] text-[var(--text-secondary)]">{title}</h3>
-        <span className="whitespace-nowrap font-mono text-xs font-black" style={{ color: accent }}>
-          {Number.isFinite(displayValue) ? `${headlinePrefix}${displayValue.toFixed(2)}%` : 'N/A'}
+        <span className="whitespace-nowrap font-mono text-sm font-black tabular-nums" style={{ color: accent }}>
+          {average == null ? 'N/A' : `${average.toFixed(2)}%`}
         </span>
       </div>
 
       {hasData ? (
         <ResponsiveContainer width="100%" height={CHART_HEIGHT}>
-          <AreaChart data={chartData} margin={{ top: 5, right: 8, left: -20, bottom: 0 }}>
+          <AreaChart data={chartData} margin={{ top: 24, right: 4, left: 0, bottom: 0 }}>
             <defs>
               <linearGradient id={gradientId} x1="0" y1="0" x2="0" y2="1">
-                <stop offset="5%" stopColor={accent} stopOpacity={0.3} />
+                <stop offset="5%" stopColor={accent} stopOpacity={0.22} />
                 <stop offset="95%" stopColor={accent} stopOpacity={0} />
               </linearGradient>
             </defs>
             <CartesianGrid strokeDasharray="3 5" stroke="var(--chart-grid)" vertical={false} />
             <XAxis
               dataKey="label"
-              tick={{ fontSize: 9, fill: 'var(--text-muted)' }}
+              height={22}
+              interval={0}
+              padding={{ left: 14, right: 14 }}
+              tick={{ fontSize: 10, fill: 'var(--text-secondary)' }}
               axisLine={{ stroke: 'var(--border)' }}
               tickLine={false}
             />
             <YAxis
+              width={48}
               tick={{ fontSize: 9, fill: 'var(--text-muted)' }}
-              domain={[
-                (dataMin) => Math.min(90, Math.max(0, Math.floor(dataMin) - 2)),
-                100,
-              ]}
-              unit="%"
+              domain={domain}
+              ticks={ticks}
+              allowDataOverflow
+              tickFormatter={(value) => `${Number(value.toFixed(2))}%`}
               axisLine={false}
               tickLine={false}
             />
@@ -279,18 +282,29 @@ function TrendCard({ title, chartData, accent = 'var(--chart-success)', headline
             <ReferenceLine y={99.5} stroke="var(--success)" strokeDasharray="3 3" strokeOpacity={0.4} />
             <ReferenceLine y={95} stroke="var(--warning)" strokeDasharray="3 3" strokeOpacity={0.4} />
             <Area
-              type="monotone"
+              type="linear"
               dataKey="value"
               stroke={accent}
               strokeWidth={2.5}
               fill={`url(#${gradientId})`}
-              dot={{ r: 3, fill: accent, strokeWidth: 0 }}
+              isAnimationActive={false}
+              dot={{ r: 3.5, fill: accent, stroke: 'var(--bg-elevated)', strokeWidth: 1.5 }}
               activeDot={{ r: 5, fill: accent, stroke: 'var(--bg-surface)', strokeWidth: 2 }}
-            />
+            >
+              <LabelList
+                dataKey="value"
+                position="top"
+                offset={8}
+                formatter={(value) => `${value.toFixed(2)}%`}
+                fill="var(--text-primary)"
+                className="font-mono font-semibold"
+                style={{ fontSize: 'clamp(7px, 1.3vw, 10px)' }}
+              />
+            </Area>
           </AreaChart>
         </ResponsiveContainer>
       ) : (
-        <div className="flex h-[68px] items-center justify-center text-xs text-[var(--text-muted)]">
+        <div className="flex items-center justify-center text-xs text-[var(--text-muted)]" style={{ height: CHART_HEIGHT }}>
           Data trend tidak tersedia
         </div>
       )}
@@ -306,7 +320,7 @@ function InfoRow({ label, value }) {
     <div className="grid grid-cols-[140px_minmax(0,1fr)] gap-3 border-b border-[var(--border)] py-1.5 last:border-0">
       <span className="text-[11px] text-[var(--text-muted)]">{label}</span>
       <span className="min-w-0 text-right text-[11px] font-semibold leading-snug text-[var(--text-primary)] break-words">
-        {formatValue(value)}
+        {/^Tahun(?: |$)/i.test(label) ? String(value) : formatValue(value)}
       </span>
     </div>
   );
@@ -353,24 +367,13 @@ function Section({ icon: Icon, title, children }) {
 
 /* ── Compact Metric Cards ───────────────────────────── */
 
-function HeroMetricCard({ label, value, color }) {
+function MonthlyMetricCard({ label, value, color }) {
   return (
-    <div className="flex min-h-[72px] flex-col justify-between rounded-lg border border-[var(--border)] bg-[var(--bg-elevated)] p-3">
-      <div className="text-[11px] leading-tight text-[var(--text-muted)]">{label}</div>
-      <div className="font-mono text-lg font-bold leading-tight" style={{ color }}>
+    <div className="flex min-h-[78px] min-w-0 flex-col justify-between gap-2 rounded-lg border border-[var(--border)] bg-[var(--bg-elevated)] p-3">
+      <dt className="text-[11px] leading-tight text-[var(--text-muted)]">{label}</dt>
+      <dd className="font-mono text-xl font-bold leading-tight tabular-nums [overflow-wrap:anywhere] xl:text-2xl" style={{ color }}>
         {value}
-      </div>
-    </div>
-  );
-}
-
-function CompactMetricCard({ label, value, color }) {
-  return (
-    <div className="flex min-h-[54px] flex-col justify-between rounded-lg border border-[var(--border)] bg-[var(--bg-elevated)] p-2.5">
-      <div className="text-[10px] leading-tight text-[var(--text-muted)]">{label}</div>
-      <div className="font-mono text-sm font-bold leading-tight" style={{ color }}>
-        {value}
-      </div>
+      </dd>
     </div>
   );
 }
@@ -386,14 +389,17 @@ function PerformanceMetricCard({ label, value, formatter, mom, trxMonth, accent 
         : 'var(--text-secondary)';
 
   return (
-    <div className="flex min-h-[112px] flex-col justify-between rounded-lg border border-[var(--border)] bg-[var(--bg-elevated)] p-3">
+    <div className="@container flex min-h-[112px] min-w-0 flex-col justify-between gap-2 rounded-lg border border-[var(--border)] bg-[var(--bg-elevated)] p-3">
       <div className="flex items-start justify-between gap-3">
         <h3 className="text-[10px] font-black uppercase tracking-[0.12em] text-[var(--text-secondary)]">{label}</h3>
         <span className="font-mono text-xs font-black" style={{ color: momColor }}>
           {formatMom(mom)}
         </span>
       </div>
-      <p className="font-mono text-lg font-black leading-tight" style={{ color: accent }}>
+      <p
+        className="font-mono font-black leading-tight tabular-nums [overflow-wrap:anywhere]"
+        style={{ color: accent, fontSize: 'clamp(1.5rem, 15cqw, 2rem)' }}
+      >
         {formatter(value)}
       </p>
       <p className="text-[10px] text-[var(--text-muted)]">
@@ -434,12 +440,9 @@ export default function SiteDetailModal({ data, trendData = [], performanceData 
     return () => window.removeEventListener('keydown', handler);
   }, [captureMode, onClose]);
 
-  const sixMonthTrend = [...trendData].slice(-6);
-  const sixMonthAverage = averageValue(sixMonthTrend, 'avg_availability');
-
-  // Prepare chart data for Recharts
   const sixMonthChartData = useMemo(() =>
-    sixMonthTrend
+    trendData.slice(-6)
+      .filter((row) => !isEmptyValue(row.avg_availability))
       .map(row => ({
         label: MONTH_LABELS[(Number(row.bulan) || 1) - 1] || row.bulan,
         value: Number(row.avg_availability),
@@ -447,16 +450,17 @@ export default function SiteDetailModal({ data, trendData = [], performanceData 
         tahun: row.tahun,
       }))
       .filter(d => Number.isFinite(d.value)),
-    [sixMonthTrend],
+    [trendData],
   );
 
   if (!data) return null;
 
   const siteId = data.Siteid || data.site_id || '-';
   const siteName = data['Site Name'] || data.site_name || '';
+  const siteClass = getFirstValue(data, SITE_CLASS_KEYS);
+  const siteClassColors = getSiteClassColors(siteClass);
   const avail = data.avg_availability != null ? Number(data.avg_availability) : null;
   const availColor = getAvailColor(avail);
-  const statusLabel = getStatusLabel(avail);
   const isCritical = avail != null && avail < 95;
 
   const usedKeys = new Set([
@@ -464,9 +468,11 @@ export default function SiteDetailModal({ data, trendData = [], performanceData 
     'site_id',
     'Site Name',
     'site_name',
+    ...SITE_CLASS_KEYS,
     'avg_availability',
     'total_outage_menit',
     'jumlah_hari_data',
+    'rca_dominan',
     'Bulan',
     'bulan',
     'Tahun',
@@ -477,8 +483,6 @@ export default function SiteDetailModal({ data, trendData = [], performanceData 
     'row_number',
   ]);
   FIELD_GROUPS.forEach(group => group.fields.forEach(([, keys]) => keys.forEach(key => usedKeys.add(key))));
-  // Also exclude rca_dominan since it is shown in Kualitas Data
-  usedKeys.add('rca_dominan');
 
   const remainingRows = Object.entries(data)
     .filter(([key, value]) => !usedKeys.has(key) && !isEmptyValue(value))
@@ -525,16 +529,19 @@ export default function SiteDetailModal({ data, trendData = [], performanceData 
               <h2 data-capture-title id={`${modalId}-title`} className="font-mono text-lg font-black leading-tight text-[var(--text-primary)]">{siteId}</h2>
               <p className="mt-0.5 truncate text-xs text-[var(--text-muted)]">{siteName}</p>
             </div>
-            <span
-              className="ml-auto shrink-0 rounded-full px-2.5 py-0.5 text-[10px] font-bold uppercase tracking-wider"
-              style={{
-                color: availColor,
-                backgroundColor: `color-mix(in srgb, ${availColor} 12%, transparent)`,
-                border: `1px solid color-mix(in srgb, ${availColor} 25%, transparent)`,
-              }}
-            >
-              {statusLabel}
-            </span>
+            {siteClass && (
+              <span
+                aria-label={`Site Class: ${siteClass}`}
+                className="ml-auto max-w-[42%] shrink-0 truncate rounded-full border border-[var(--border-strong)] bg-[var(--bg-hover)] px-3 py-1 text-[11px] font-bold uppercase tracking-wider text-[var(--text-secondary)]"
+                style={siteClassColors && {
+                  color: siteClassColors.text,
+                  backgroundColor: siteClassColors.bg,
+                  borderColor: `${siteClassColors.text}45`,
+                }}
+              >
+                {siteClass}
+              </span>
+            )}
           </div>
         </div>
 
@@ -546,7 +553,6 @@ export default function SiteDetailModal({ data, trendData = [], performanceData 
               title="Avg Avail 6 Month"
               chartData={sixMonthChartData}
               accent={avail != null && avail < 95 ? 'var(--chart-danger)' : 'var(--chart-success)'}
-              headlineValue={sixMonthAverage}
               labelFormatter={(d) => `${MONTH_LABELS[(Number(d?.bulan) || 1) - 1]} ${d?.tahun || ''}`}
             />
             <div className="grid gap-3 sm:grid-cols-2">
@@ -572,12 +578,12 @@ export default function SiteDetailModal({ data, trendData = [], performanceData 
           {/* ── Monthly Scorecard ─── */}
           <div className="mb-4 rounded-lg border border-[var(--border)] bg-[var(--bg-elevated)] p-3">
             <h3 className="mb-3 text-[11px] font-black uppercase tracking-[0.12em] text-[var(--text-secondary)]">Monthly Scorecard</h3>
-            <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
-              <HeroMetricCard label="Availability" value={avail != null && !Number.isNaN(avail) ? `${avail.toFixed(2)}%` : 'N/A'} color={availColor} />
-              <HeroMetricCard label="Total Outage" value={minutesLabel(data.total_outage_menit)} color="var(--danger)" />
-              <CompactMetricCard label="Total Cell" value={data.jumlah_cell ?? '-'} color="var(--primary-light)" />
-              <CompactMetricCard label="RCA Dominan" value={data.rca_dominan ?? '-'} color="var(--warning)" />
-            </div>
+            <dl className="grid grid-cols-2 gap-3 md:grid-cols-4">
+              <MonthlyMetricCard label="Availability" value={avail != null && !Number.isNaN(avail) ? `${avail.toFixed(2)}%` : 'N/A'} color={availColor} />
+              <MonthlyMetricCard label="Total Outage" value={minutesLabel(data.total_outage_menit)} color="var(--danger)" />
+              <MonthlyMetricCard label="RCA Dominan" value={getFirstValue(data, ['rca_dominan']) ?? '-'} color="var(--warning)" />
+              <MonthlyMetricCard label="Total Cell" value={data.jumlah_cell ?? '-'} color="var(--primary-light)" />
+            </dl>
           </div>
 
           {/* ── Info Sections Grid ─── */}
@@ -592,7 +598,7 @@ export default function SiteDetailModal({ data, trendData = [], performanceData 
               // Special rendering for Teknologi section — horizontal bar pills
               if (group.renderMode === 'technology') {
                 const bandLabels = new Set([
-                  'DCS1800', 'GSM900', 'L900', 'L1800', 'L2100', 'L2300',
+                  'DCS1800', 'GSM900', 'L700', 'L900', 'L1800', 'L2100', 'L2300',
                   'NR2100', 'NR2300', 'LTE NB-IoT',
                 ]);
                 return (
@@ -626,9 +632,6 @@ export default function SiteDetailModal({ data, trendData = [], performanceData 
               <InfoRow label="Tahun" value={data.Tahun || data.tahun} />
             </Section>
 
-            <Section icon={Shield} title="Kualitas Data">
-              <InfoRow label="RCA Dominan" value={data.rca_dominan} />
-            </Section>
           </div>
         </div>
       </div>

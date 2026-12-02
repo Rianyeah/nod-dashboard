@@ -81,7 +81,11 @@ test('capture route reaches ready without session bootstrap and exposes full mod
   await expect(root).toHaveAttribute('data-capture-state', 'ready');
   await expect(page.locator('[data-capture-title]')).toHaveText('BGL002');
   await expect(page.locator('text=Periode Data')).toBeVisible();
-  await expect(page.locator('text=Kualitas Data')).toBeVisible();
+  await expect(page.locator('.site-detail-modal dl dt')).toHaveText(['Availability', 'Total Outage', 'RCA Dominan', 'Total Cell']);
+  await expect(page.locator('[aria-label="Site Class: Gold"]')).toBeVisible();
+  await expect(page.locator('[data-capture-chart] .recharts-label-list text')).toHaveText([
+    '99.91%', '99.93%', '99.87%', '99.90%', '99.94%', '99.89%',
+  ]);
   await expect(page.locator('text=final detail row')).toBeVisible();
   await expect(page).toHaveURL(/\/capture\/site-detail\/BGL002$/);
 
