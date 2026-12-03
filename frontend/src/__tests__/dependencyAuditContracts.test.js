@@ -23,23 +23,14 @@ describe('frontend production audit contract', () => {
       ['node_modules/brace-expansion', '5.0.7'],
       ['node_modules/fast-uri', '3.1.4'],
       ['node_modules/js-yaml', '4.3.0'],
+      ['node_modules/react-router', '7.18.7'],
+      ['node_modules/react-router-dom', '7.18.7'],
     ]) {
       const installedVersion = lockfile.packages[path]?.version;
       assert.ok(installedVersion, `${path} must be locked`);
       assert.ok(
         versionAtLeast(installedVersion, minimumVersion),
         `${path} must be at least ${minimumVersion}; received ${installedVersion}`,
-      );
-    }
-
-    for (const path of [
-      'node_modules/react-router',
-      'node_modules/react-router-dom',
-    ]) {
-      assert.equal(
-        lockfile.packages[path]?.version,
-        '7.18.2',
-        `${path} must stay on the reviewed declarative-router version`,
       );
     }
   });

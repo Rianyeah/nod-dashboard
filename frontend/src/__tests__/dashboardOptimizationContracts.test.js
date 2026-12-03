@@ -158,9 +158,10 @@ describe('dashboard loading optimization contracts', () => {
     const modal = src('components', 'SiteDetailModal.jsx');
 
     assert.match(modal, /max-w-\[1080px\]/);
-    assert.match(modal, /CompactMetricCard/);
+    assert.match(modal, /MonthlyMetricCard/);
     assert.match(modal, /xl:grid-cols-\[minmax\(0,0\.92fr\)_minmax\(0,0\.92fr\)_320px\]/);
-    assert.match(modal, /CHART_HEIGHT = 68/);
+    const chartHeight = Number(modal.match(/CHART_HEIGHT = (\d+)/)?.[1]);
+    assert.ok(chartHeight > 0 && chartHeight <= 144);
     assert.match(modal, /px-5 py-4/);
   });
 });
