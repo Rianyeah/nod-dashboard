@@ -37,7 +37,7 @@ export function addNearbySiteLayer(map) {
 }
 
 export function useNearbySites(map,enabled,excludedCodes,onStatus,onSelect) {
-  const selectSite=useEffectEvent(site=>onSelect?.(site));
+  const selectSite=useEffectEvent((site,element)=>onSelect?.(site,element));
   useEffect(()=>{
     if (!map || !enabled) return;
     const source = map.getSource(nearbyLayer);
@@ -82,7 +82,7 @@ export function useNearbySites(map,enabled,excludedCodes,onStatus,onSelect) {
     }
     function showSite(event) {
       const site = event.features?.[0];
-      if (site) selectSite(site.properties);
+      if (site) selectSite(site.properties,map.getCanvas());
     }
     const enter = ()=>{map.getCanvas().style.cursor='pointer';};
     const leave = ()=>{map.getCanvas().style.cursor='';};

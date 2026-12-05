@@ -44,13 +44,12 @@ function wrapText(ctx,value,x,y,width,{size=17,color=muted,lines=2}={}) {
   if(row) text(ctx,row,x,y+used*(size+5),{size,color,width});
 }
 
-function header(ctx,route,layout) {
+function header(ctx,route,layout,date) {
   const {width,height,panelX,panelWidth}=layout;
   ctx.fillStyle='#fff';ctx.fillRect(0,0,width,height);
   ctx.fillStyle=accent;ctx.fillRect(0,0,width,7);
   text(ctx,'Peta Jalur EPM',40,48,{size:22,weight:700,color:accent});
   text(ctx,route.name,40,106,{size:48,weight:700,width:panelX-61});
-  const date=new Intl.DateTimeFormat('id-ID',{dateStyle:'long',timeZone:'Asia/Jakarta'}).format(new Date());
   text(ctx,date,panelX+260,43,{size:17,color:muted,width:panelWidth-260});
   text(ctx,'Panjang trase',panelX,44,{size:17,color:muted});
   text(ctx,reportKm(route.length_m),panelX,92,{size:41,weight:700});
@@ -104,10 +103,14 @@ function incidentDetails(ctx,incident,x,y,width) {
   if(time.length) wrapText(ctx,time.join('  ·  '),x,y+24,width,{size:15});
 }
 
+export function reportTableRows(points,limit) {
+  const rows=points.map((p,i)=>({p,i}));
+  return rows.length<=limit ? rows : [...rows.slice(0,limit-2),null,rows.at(-1)];
+}
+
 function table(ctx,points,x,y,width,limit,point) {
   text(ctx,'Urutan titik dan jarak',x,y,{size:22,weight:700});
-  const rows=points.map((p,i)=>({p,i}));
-  const shown=rows.length<=limit ? rows : [...rows.slice(0,limit-2),null,rows.at(-1)];
+  const shown=reportTableRows(points,limit);
   const rowH=31, headingY=y+13;
   roundedPanel(ctx,x,headingY,width,(shown.length+1)*rowH+1,'#fff',rule,8);
   ctx.save();ctx.beginPath();ctx.roundRect(x,headingY,width,(shown.length+1)*rowH,8);ctx.clip();
@@ -137,14 +140,18 @@ function table(ctx,points,x,y,width,limit,point) {
   ctx.restore();
 }
 
-function footer(ctx,route,mapFrame,layout,highlighted,cables) {
-  const y=layout.height-88;
+export function reportLegend(route,highlighted,cables) {
   const keys=Object.entries(POINT_TYPES).filter(([type])=>route.points.some(point=>point.type===type))
     .map(([type,label])=>[label,POINT_COLORS[type]]);
   if(cables.length) keys.push(['Kabel baru aktif',CABLE_COLOR]);
   if(highlighted) keys.push(['Titik terpilih','#d89b31']);
+  return keys;
+}
+
+function footer(ctx,route,mapFrame,layout,highlighted,cables) {
+  const y=layout.height-88;
   let x=40;
-  for(const [label,color] of keys){
+  for(const [label,color] of reportLegend(route,highlighted,cables)){
     ctx.beginPath();ctx.arc(x+6,y-5,5.5,0,2*Math.PI);ctx.fillStyle=color;ctx.fill();
     text(ctx,label,x+17,y,{size:15,color:muted});
     x+=ctx.measureText(label).width+38;
@@ -154,13 +161,10 @@ function footer(ctx,route,mapFrame,layout,highlighted,cables) {
   if(route.area) text(ctx,route.area,layout.panelX,layout.height-31,{size:15,color:muted,width:layout.panelWidth});
 }
 
-export async function buildReportJpg({route,point,incident,photo,layer,format='jpg',version='full',signal}) {
+export async function createReportScene({route,point,incident,photo,layer,version='full',signal}) {
   const layout=REPORT_LAYOUTS[version];
   const compact=version!=='full';
   const {map,panelX:x,panelWidth:w}=layout;
-  const canvas=document.createElement('canvas');
-  canvas.width=layout.width;canvas.height=layout.height;
-  const ctx=canvas.getContext('2d');
   const shape=route.geometry.coordinates;
   const cables=(route.cable_replacements || []).map(activity=>activity.geometry.coordinates);
   const positions=[...shape,...route.points.map(p=>[p.lng,p.lat]),...cables.flat()];
@@ -177,11 +181,24 @@ export async function buildReportJpg({route,point,incident,photo,layer,format='j
   const inset=compact && point ? chooseReportInset(map,mainFrame,shape.length,route.points,cables,point,{
     w:zoom.w+(image?183:24), h:zoom.h+57+(image?31:12)+(incident?70:0),
   }) : null;
-  header(ctx,route,layout);
+  const date=new Intl.DateTimeFormat('id-ID',{dateStyle:'long',timeZone:'Asia/Jakarta'}).format(new Date());
+  const tableY=point && !compact ? zoom.y+zoom.h+(incident?129:image?66:46) : 171;
+  const tableLimit=Math.max(3,Math.min(24,Math.floor((map.y+map.h-tableY-44)/31)));
+  return {route,point,incident,photo,layout,compact,shape,cables,zoom,mainFrame,detailFrame,inset,image,
+    date,tableY,tableLimit,hasFocusBox:Boolean(bounds)};
+}
+
+export function renderReportImage(scene,format='jpg') {
+  const {route,point,incident,photo,layout,compact,shape,cables,zoom,mainFrame,detailFrame,inset,image,
+    date,tableY,tableLimit,hasFocusBox}=scene;
+  const {map,panelX:x,panelWidth:w}=layout;
+  const canvas=document.createElement('canvas');
+  canvas.width=layout.width;canvas.height=layout.height;
+  const ctx=canvas.getContext('2d');
+  header(ctx,route,layout,date);
   if(!compact) text(ctx,'Peta lintasan',map.x,map.y-13,{size:20,weight:700});
-  drawReportMap(ctx,map,mainFrame,route,shape,cables,point,{hasFocusBox:Boolean(bounds),inset});
+  drawReportMap(ctx,map,mainFrame,route,shape,cables,point,{hasFocusBox,inset});
   if(inset) compactInset(ctx,{card:inset,zoom,frame:detailFrame,route,shape,cables,point,image,photo,incident,origin:map});
-  let tableY=171;
   if(point && !compact){
     pointHeading(ctx,point,x,150,w);
     drawReportMap(ctx,zoom,detailFrame,route,shape,cables,point,{detail:true});
@@ -196,12 +213,8 @@ export async function buildReportJpg({route,point,incident,photo,layer,format='j
     } else {
       incidentDetails(ctx,incident,x,below+46,w);
     }
-    tableY=below+(incident?129:image?66:46);
   }
-  if(!compact){
-    const limit=Math.max(3,Math.min(24,Math.floor((map.y+map.h-tableY-44)/31)));
-    table(ctx,route.points,x,tableY,w,limit,point);
-  }
+  if(!compact) table(ctx,route.points,x,tableY,w,tableLimit,point);
   footer(ctx,route,mainFrame,layout,point,cables);
   return new Promise((resolve,reject)=>canvas.toBlob(blob=>blob ? resolve(blob) : reject(Error('Gagal membuat laporan.')),
     format==='jpg'?'image/jpeg':'image/png',0.92));

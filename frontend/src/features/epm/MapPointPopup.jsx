@@ -1,11 +1,12 @@
-import {useEffect,useState} from 'react';
+import {useEffect,useRef,useState} from 'react';
 import {createPortal} from 'react-dom';
 import {Link} from 'react-router-dom';
 import {ArrowUpRight,X} from 'lucide-react';
 import SiteDetailModal from '../../components/SiteDetailModal';
 import {fetchSiteDetailBundle} from '../../services/siteDetailBundle';
+import EpmDialog from './EpmDialog';
 import EvidenceGallery from './EvidenceGallery';
-import {POINT_TYPES} from './routeEditing';
+import {distanceLabel,POINT_TYPES} from './routeEditing';
 import {isSitePoint,sitePointLabel} from './siteMaster';
 
 const monthLabel=new Intl.DateTimeFormat('id-ID',{month:'short',year:'numeric',timeZone:'UTC'});
@@ -33,6 +34,7 @@ function MonthlyMetrics({data,error}) {
 }
 
 function SiteActions({siteId}) {
+  const trigger=useRef(null);
   const [attempt,setAttempt]=useState(0);
   const [result,setResult]=useState(null);
   const current=result?.attempt===attempt ? result : null;
@@ -41,14 +43,19 @@ function SiteActions({siteId}) {
     if(!attempt) return;
     const controller=new AbortController();
     fetchSiteDetailBundle(siteId,{signal:controller.signal})
-      .then(bundle=>{if(!controller.signal.aborted) setResult({attempt,bundle});})
+      .then(bundle=>{
+        if(!controller.signal.aborted) setResult(bundle.detail ? {attempt,bundle} : {attempt,error:true});
+      })
       .catch(()=>{if(!controller.signal.aborted) setResult({attempt,error:true});});
     return ()=>controller.abort();
   },[siteId,attempt]);
   const bundle=current?.bundle;
+  function close() {
+    setAttempt(0);
+  }
   return <>
     <div className="epm-popup-links">
-      <button type="button" className="epm-link" disabled={loading} onClick={()=>{
+      <button ref={trigger} type="button" className="epm-link" disabled={loading} onClick={()=>{
         setResult(null);
         setAttempt(value=>value+1);
       }}>
@@ -59,42 +66,60 @@ function SiteActions({siteId}) {
       </Link>
     </div>
     {current?.error && <p className="epm-muted" role="alert">Detail site gagal dimuat. Coba lagi.</p>}
-    {bundle && createPortal(<SiteDetailModal data={bundle.detail} trendData={bundle.trendData}
-      performanceData={bundle.performanceData} onClose={()=>setAttempt(0)}/>,document.body)}
+    {bundle && createPortal(<EpmDialog className="epm-site-dialog" aria-label={'Detail site '+siteId} onClose={close}
+      returnFocusRef={trigger}
+      onKeyDown={event=>{
+        if(event.key!=='Escape') return;
+        event.preventDefault();
+        event.stopPropagation();
+        close();
+      }}>
+      <SiteDetailModal data={bundle.detail} trendData={bundle.trendData}
+        performanceData={bundle.performanceData} onClose={close}/>
+    </EpmDialog>,document.body)}
   </>;
 }
 
-export default function MapPointPopup({point,events,lookup,metrics,onClose}) {
+export default function MapPointPopup({point,events,lookup,metrics,onClose,focusOnMount,actions,children}) {
+  const closeButton=useRef(null);
+  useEffect(()=>{
+    if(focusOnMount) closeButton.current?.focus({preventScroll:true});
+  },[focusOnMount]);
   const sitePoint=isSitePoint(point);
   const site=point.site_master;
-  if (!sitePoint && !point.photo_count) return null;
   const title=sitePointLabel(point);
   const details=site && [
     ['ID Site',site.site_id],['Tipe Site',site.type_site],['Status',site.status_site],
     ['Kelas',site.site_class],['NOP',site.nop],['Kabupaten/Kota',site.kabupaten],
   ].filter(([,value])=>value);
 
-  return <aside className="epm-map-popup epm-stack" aria-label={'Popup '+title}
-    onKeyDown={event=>{if(event.key==='Escape' && !event.target.closest('dialog,[role="dialog"]')) onClose();}}>
-    <div className="epm-map-popup-header">
+  return <>
+    <div className="epm-point-detail-header">
       <div>
-        {sitePoint && <small>{POINT_TYPES[point.type]}</small>}
-        <h3>{title}</h3>
+        <small>{POINT_TYPES[point.type]}{point.id && ' · '+distanceLabel(point.station_m)}</small>
+        <h2 id="epm-point-detail-title">{title}</h2>
       </div>
-      <button type="button" className="epm-icon" aria-label="Tutup popup" onClick={onClose}><X size={16}/></button>
+      <button ref={closeButton} type="button" className="epm-icon" aria-label="Tutup detail titik" onClick={onClose}>
+        <X size={17} aria-hidden="true"/>
+      </button>
     </div>
-    {sitePoint && (site ? <dl className="epm-values epm-master-values">{details.map(([label,value])=><div key={label}>
-      <dt>{label}</dt><dd>{value}</dd>
-    </div>)}</dl> : <p className="epm-muted" role="status">{
-      !point.site_code ? 'Isi ID Site Master di Info jalur.' :
-        lookup.error ? 'Data Site Master belum dapat dimuat.' :
-          lookup.data ? point.site_code+' belum ditemukan di Site Master.' : 'Memuat data Site Master…'
-    }</p>)}
-    {sitePoint && point.site_code && <>
-      <MonthlyMetrics {...metrics}/>
-      <SiteActions key={point.site_code} siteId={point.site_code}/>
-    </>}
-    {point.id && (point.photo_count > 0 ? <EvidenceGallery pointId={point.id} incidents={events} readOnly/> :
-      <p className="epm-muted">Belum ada foto bukti.</p>)}
-  </aside>;
+    <div className="epm-point-detail-body epm-stack">
+      {sitePoint && (site ? <dl className="epm-values epm-master-values">{details.map(([label,value])=><div key={label}>
+        <dt>{label}</dt><dd>{value}</dd>
+      </div>)}</dl> : <p className="epm-muted" role="status">{
+        !point.site_code ? 'Isi ID Site Master di Info jalur.' :
+          lookup.error ? 'Data Site Master belum dapat dimuat.' :
+            lookup.data ? point.site_code+' belum ditemukan di Site Master.' : 'Memuat data Site Master…'
+      }</p>)}
+      {sitePoint && point.site_code && <>
+        <MonthlyMetrics {...metrics}/>
+        <SiteActions key={point.site_code} siteId={point.site_code}/>
+      </>}
+      {point.id && <p className="epm-muted">Koordinat {point.lat}, {point.lng}{point.note?' · '+point.note:''}</p>}
+      {actions}
+      {children}
+      {point.id && (point.photo_count > 0 ? <EvidenceGallery pointId={point.id} incidents={events} readOnly/> :
+        <p className="epm-muted">Belum ada foto bukti.</p>)}
+    </div>
+  </>;
 }

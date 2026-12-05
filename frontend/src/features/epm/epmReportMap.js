@@ -213,7 +213,7 @@ function paintPath(ctx,points,color,width) {
   ctx.strokeStyle=color;ctx.lineWidth=width;ctx.stroke();
 }
 
-export function drawReportMap(ctx,box,frame,route,shape,cables,point,{detail=false,hasFocusBox=false,inset}={}) {
+export function drawReportMap(ctx,box,frame,route,shape,cables,point,{detail=false,hasFocusBox=false,inset,overlays}={}) {
   const {x,y,w,h}=box;
   const projected=frame.points;
   ctx.save();ctx.translate(x,y);
@@ -252,10 +252,18 @@ export function drawReportMap(ctx,box,frame,route,shape,cables,point,{detail=fal
     ctx.beginPath();ctx.arc(pin.x,pin.y,pin.radius,0,2*Math.PI);
     ctx.fillStyle=POINT_COLORS[pin.p.type]||POINT_COLORS.lainnya;ctx.fill();
     ctx.strokeStyle=pin.selected?'#ffc75c':'#fff';ctx.lineWidth=pin.selected?4:2;ctx.stroke();
-    ctx.fillStyle='#fff';ctx.font=detail?'bold 11px Arial':'bold 13px Arial';ctx.textAlign='center';
-    ctx.fillText(pin.i+1,pin.x,pin.y+(detail?4:5));ctx.textAlign='left';
+    if(overlays) {
+      overlays.numbers.push({value:String(pin.i+1),x:pin.x,y:pin.y,radius:pin.radius});
+    } else {
+      ctx.fillStyle='#fff';ctx.font=detail?'bold 11px Arial':'bold 13px Arial';ctx.textAlign='center';
+      ctx.fillText(pin.i+1,pin.x,pin.y+(detail?4:5));ctx.textAlign='left';
+    }
   }
   for(const {box:rect,pin} of labels) {
+    if(overlays) {
+      overlays.labels.push({rect,label:pin.p.label,distance:reportKm(pin.p.station_m),selected:pin.selected});
+      continue;
+    }
     roundedPanel(ctx,rect.x,rect.y,rect.w,rect.h,pin.selected?'#fff8e7':'#fff',pin.selected?'#e8b14f':'#cbdcdb',6);
     ctx.fillStyle='#15343d';ctx.font=detail?'bold 13px Arial':'bold 16px Arial';
     ctx.fillText(fitText(ctx,pin.p.label,rect.w-18),rect.x+9,rect.y+(detail?14:18));
@@ -266,9 +274,11 @@ export function drawReportMap(ctx,box,frame,route,shape,cables,point,{detail=fal
   const unit=10**Math.floor(Math.log10(max));
   const scale=[1,2,5].map(value=>value*unit).filter(value=>value<=max).at(-1)||unit;
   const px=scale/frame.metresPerPixel;
+  const scaleLabel=scale>=1000?reportKm(scale):Number(scale.toPrecision(2))+' m';
   roundedPanel(ctx,10,h-37,Math.max(54,px+19),28,'#fffffff0',null,4);
   ctx.fillStyle='#173940';ctx.font=detail?'11px Arial':'13px Arial';
-  ctx.fillText(scale>=1000?reportKm(scale):Number(scale.toPrecision(2))+' m',18,h-22);
+  if(overlays) overlays.scale={value:scaleLabel,width:Math.max(54,px+19)-12};
+  else ctx.fillText(scaleLabel,18,h-22);
   ctx.fillRect(18,h-17,px,2.5);
   if(frame.logo) ctx.drawImage(frame.logo,w-(detail?79:108),h-(detail?21:29),detail?70:96,detail?16:23);
   ctx.restore();

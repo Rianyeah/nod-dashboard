@@ -1,0 +1,214 @@
+.epm-read-content {
+  display: grid;
+  gap: 16px;
+  min-width: 0;
+}
+
+.epm-read-content[hidden] {
+  display: none;
+}
+
+.epm-read-toolbar label {
+  flex: 1 1 230px;
+  max-width: 440px;
+}
+
+.epm-read-toolbar .epm-toolbar-actions {
+  margin-inline-start: auto;
+}
+
+.epm-map-layout,
+.epm-map-rail {
+  display: grid;
+  gap: 12px;
+  min-width: 0;
+}
+
+.epm-map-layout > .epm-main-map,
+.epm-map-rail > * {
+  min-width: 0;
+  min-height: 0;
+}
+
+.epm-map-point-list ol {
+  padding-block: 5px;
+  overscroll-behavior: contain;
+}
+
+.epm-map-point-list li > button:focus-visible {
+  outline-offset: -2px;
+}
+
+.epm-point-row-name {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.epm-map-rail .epm-point-detail,
+.epm-point-sheet[open] {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  overflow: hidden;
+}
+
+.epm-map-rail .epm-point-detail {
+  padding: 0;
+}
+
+.epm-point-detail-header {
+  display: flex;
+  flex: none;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 12px 15px;
+  border-bottom: 1px solid var(--border);
+  overflow-wrap: anywhere;
+}
+
+.epm-point-detail-header button {
+  flex: none;
+}
+
+.epm-point-detail-body {
+  min-height: 0;
+  padding: 12px 15px 16px;
+  overflow: auto;
+  overscroll-behavior: contain;
+  overflow-wrap: anywhere;
+}
+
+.epm-point-detail .epm-master-values {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px 12px;
+}
+
+.epm-point-detail .epm-popup-metrics h4 {
+  margin: 0;
+}
+
+.epm-point-detail .epm-thumb-grid {
+  grid-template-columns: repeat(auto-fill, minmax(64px, 1fr));
+}
+
+.epm-point-actions {
+  align-items: stretch;
+}
+
+.epm-point-incidents {
+  display: grid;
+  gap: 6px;
+  padding: 0;
+  margin: 0;
+  list-style: none;
+}
+
+.epm-point-incidents li {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 2px 8px;
+  border: 1px solid var(--border);
+  border-radius: 7px;
+  padding: 7px 9px;
+}
+
+.epm-point-incidents li[data-selected=true] {
+  background: var(--surface-soft);
+}
+
+.epm-point-incidents small {
+  grid-column: 1 / -1;
+}
+
+.epm-point-sheet {
+  position: fixed;
+  inset: auto 0 0;
+  width: 100%;
+  max-width: none;
+  max-height: min(84dvh, 660px);
+  margin: 0;
+  padding: 0 0 env(safe-area-inset-bottom);
+  background: var(--bg-panel, var(--bg-surface));
+  color: var(--text-primary);
+  border: 1px solid var(--border-light);
+  border-radius: 16px 16px 0 0;
+}
+
+.epm-point-sheet::backdrop {
+  background: #07121b99;
+}
+
+.epm-site-dialog {
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  height: 100dvh;
+  max-width: none;
+  max-height: none;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+}
+
+.epm-site-dialog::backdrop {
+  background: transparent;
+}
+
+.epm-workspace .epm-point-incident-dialog .epm-panel {
+  padding: 0;
+  border: 0;
+  background: transparent;
+}
+
+@media (min-width: 1024px) {
+  .epm-map-layout {
+    grid-template-columns: minmax(0, 1fr) minmax(312px, 34%);
+    block-size: clamp(410px, calc(100dvh - 290px), 790px);
+  }
+
+  .epm-map-layout .epm-main-map > .epm-map {
+    display: flex;
+    flex-direction: column;
+    height: 100%;
+  }
+
+  .epm-map-layout .epm-map-frame {
+    flex: 1 1 0;
+    min-height: 0;
+  }
+
+  .epm-map-layout .epm-main-map :is(.epm-map-canvas, .epm-schematic) {
+    height: 100%;
+  }
+
+  .epm-map-rail {
+    grid-template-rows: minmax(0, 1fr);
+    min-height: 0;
+  }
+
+  .epm-map-rail[data-detail-open=true] {
+    grid-template-rows: minmax(0, 1fr) minmax(132px, 31%);
+  }
+
+  .epm-map-point-list ol {
+    max-height: none;
+  }
+}
+
+@media (max-width: 1023px) {
+  .epm-map-layout .epm-main-map :is(.epm-map-canvas, .epm-schematic) {
+    height: clamp(330px, 59svh, 570px);
+  }
+
+  .epm-map-point-list ol {
+    max-height: 250px;
+  }
+
+  .epm-point-sheet .epm-point-detail-header > button {
+    min-height: 42px;
+    width: 42px;
+  }
+}
