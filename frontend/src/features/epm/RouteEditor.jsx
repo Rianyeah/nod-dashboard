@@ -1,6 +1,7 @@
 import {useEffect,useRef,useState} from 'react';
 import api from '../../services/api';
 import DraftRoutePhotos from './DraftRoutePhotos';
+import GeoJsonImportControls from './GeoJsonImportControls';
 import RouteMap from './RouteMap';
 import {uploadEvidence} from './evidenceUpload';
 import {blankRoute,calculateRoad,distanceLabel,errorText,getRouteSection,parseCoordinates,pointCoordinate,POINT_TYPES,prepareReshape,readLineString,replaceRouteSection,routePayload,toAnchors} from './routeEditing';
@@ -216,12 +217,16 @@ export default function RouteEditor({initial, initialPointId, onClose, onSaved})
       <textarea rows="5" value={text} onChange={e=>changeText(e.target.value)} placeholder={'Site awal;-7.840;112.770\nBelokan;-7.842;112.772\nSite akhir;-7.845;112.780'}/></label>
       <div className="epm-row"><button type="button" aria-pressed={clickMode==='shape'} onClick={()=>setClickMode(clickMode==='shape'?'':'shape')}>Pilih koordinat di peta</button>
         <button type="button" onClick={()=>shape('road')}>Hitung jalur jalan</button><button type="button" onClick={()=>shape('manual')}>Terapkan trase manual</button>
-        <label className="epm-file">Impor GeoJSON<input type="file" accept=".geojson,.json,application/geo+json,application/json" onChange={async e=>{
-          const file=e.target.files[0];e.target.value=''; if(!file)return;
-          try{if(file.size>16*1024*1024)throw Error('Maksimum 16 MiB.'); await shape('imported',readLineString(JSON.parse(await file.text())));}catch(err){setMessage(errorText(err));}
-        }}/></label>{pendingShape && <button type="button" onClick={()=>{
+        {pendingShape && <button type="button" onClick={()=>{
           setText(rowsText(draft.anchors));setPendingShape(false);setClickMode('');setMessage('');
-        }}>Batalkan perubahan koordinat</button>}</div></div>
+        }}>Batalkan perubahan koordinat</button>}</div>
+        <GeoJsonImportControls endpoints={[draft.geometry.coordinates[0], draft.geometry.coordinates.at(-1)]}>
+          <label className="epm-file">Impor GeoJSON<input type="file" accept=".geojson,.json,application/geo+json,application/json" onChange={async e=>{
+            const file=e.target.files[0];e.target.value=''; if(!file)return;
+            try{if(file.size>16*1024*1024)throw Error('Maksimum 16 MiB.'); await shape('imported',readLineString(JSON.parse(await file.text())));}catch(err){setMessage(errorText(err));}
+          }}/></label>
+        </GeoJsonImportControls>
+      </div>
       </details>}
     </div>}
     {section==='points' && <div className="epm-stack">

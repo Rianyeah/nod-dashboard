@@ -1,5 +1,6 @@
 import { useRef } from 'react';
 import { FileUp, Pencil, Undo2 } from 'lucide-react';
+import GeoJsonImportControls from './GeoJsonImportControls';
 import { checkGeoJsonDirection } from './newRouteGeometry';
 
 const lineModes = [
@@ -40,8 +41,7 @@ export default function WizardLineControls({
       <textarea rows="5" spellCheck={false} value={coordinatesText} onChange={event => onTextChange(event.target.value)}/>
     </label>}
     {mode === 'imported' && <div className="epm-stack">
-      <p className="epm-muted">Pilih GeoJSON dengan satu LineString yang mengarah dari Site Awal ke Site Akhir.</p>
-      <div className="epm-row">
+      <GeoJsonImportControls endpoints={sitesReady ? sites.map(({ lng, lat }) => [lng, lat]) : []}>
         <button type="button" onClick={() => fileInput.current.click()}><FileUp size={15} aria-hidden="true"/>Pilih berkas GeoJSON</button>
         <input ref={fileInput} type="file" hidden aria-label="Pilih berkas GeoJSON"
           accept=".geojson,.json,application/geo+json,application/json" onChange={event => {
@@ -50,7 +50,7 @@ export default function WizardLineControls({
             if (file) onReadFile(file);
           }}/>
         {imported && <span className="epm-muted">{imported.name} · {imported.geometry.coordinates.length} koordinat</span>}
-      </div>
+      </GeoJsonImportControls>
       {imported && <dl className="epm-values epm-wizard-review-values" aria-label="Ujung lintasan GeoJSON">
         {[[0, 'Ujung awal berkas'], [1, 'Ujung akhir berkas']].map(([index, label]) => {
           const [lng, lat] = imported.geometry.coordinates.at(index === 0 ? 0 : -1);

@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import api from '../../services/api';
 import { triggerBlobDownload } from '../../utils/downloadFile';
-import { buildReportJpg, REPORT_LAYOUTS } from './epmJpg';
+import { createReportScene, renderReportImage, REPORT_LAYOUTS } from './epmJpg';
 import './epm-exports.css';
 
 const formats = [
@@ -25,24 +25,6 @@ function Modal({title,onClose,children}) {
     <header><h2>{title}</h2><button type="button" onClick={onClose} aria-label="Tutup">×</button></header>
     {children}
   </dialog>;
-}
-
-async function makePowerPoint(image, routeName, layout) {
-  const { default: PptxGenJS } = await import('pptxgenjs');
-  const deck = new PptxGenJS();
-  deck.title = routeName;
-  const w=layout.width/100,h=layout.height/100;
-  deck.defineLayout({name:'EPM_REPORT',width:w,height:h});
-  deck.layout = 'EPM_REPORT';
-  const slide = deck.addSlide();
-  const data = await new Promise((resolve,reject)=>{
-    const reader = new FileReader();
-    reader.onload = ()=>resolve(reader.result);
-    reader.onerror = ()=>reject(reader.error);
-    reader.readAsDataURL(image);
-  });
-  slide.addImage({data,x:0,y:0,w,h,altText:'Laporan peta jalur EPM: '+routeName});
-  return deck.write({outputType:'blob'});
 }
 
 function Report({route,point:initialPoint,incident:initialIncident,onClose}) {
@@ -85,15 +67,20 @@ function Report({route,point:initialPoint,incident:initialIncident,onClose}) {
     rendering.current=controller;
     try {
       const selected=available.find(p=>p.id===photoId);
-      const blob=await buildReportJpg({route,point:pt,incident:ev,photo:selected,layer,format,version,signal:controller.signal});
-      if(mounted.current&&sequence.current===seq)setPreview({blob,url:URL.createObjectURL(blob)});
+      const scene=await createReportScene({route,point:pt,incident:ev,photo:selected,layer,version,signal:controller.signal});
+      const blob=await renderReportImage(scene,format);
+      if(mounted.current&&sequence.current===seq)setPreview({blob,scene:format==='pptx'?scene:null,url:URL.createObjectURL(blob)});
     } catch(e){if(mounted.current&&sequence.current===seq)setStatus(e.message);}
     finally{if(mounted.current&&sequence.current===seq)setBusy(false);}
   }
   async function download() {
     setExporting(true);setStatus('');
     try {
-      const file=format==='pptx'?await makePowerPoint(preview.blob,route.name,layout):preview.blob;
+      let file=preview.blob;
+      if(format==='pptx'){
+        const {buildReportPowerPoint}=await import('./epmPowerPoint');
+        file=await buildReportPowerPoint(preview.scene);
+      }
       const filename=route.name.replace(/[<>:"/\\|?*]/g,'-');
       triggerBlobDownload(file,'Peta EPM '+filename+' - '+layout.fileLabel+'.'+format);
     } catch {setStatus('File laporan gagal dibuat. Coba unduh lagi.');}
@@ -106,7 +93,7 @@ function Report({route,point:initialPoint,incident:initialIncident,onClose}) {
         {Object.entries(REPORT_LAYOUTS).map(([id,option])=><option key={id} value={id}>{option.label}</option>)}
       </select></label>
       <label>Format laporan<select value={format} onChange={e=>{changed();setFormat(e.target.value);}} disabled={exporting}>
-        <option value="jpg">JPG</option><option value="png">PNG</option><option value="pptx">PPTX</option>
+        <option value="jpg">JPG</option><option value="png">PNG</option><option value="pptx">PPTX (dapat diedit)</option>
       </select></label>
       <label>Latar peta<select value={layer} onChange={e=>{changed();setLayer(e.target.value);}}>
         <option value="plain">Skema tanpa latar</option><option value="road">Jalan</option><option value="satellite">Satelit</option></select></label>
