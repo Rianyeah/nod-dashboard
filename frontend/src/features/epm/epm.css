@@ -30,7 +30,6 @@
 .epm-toolbar .epm-toolbar-actions {display:flex;align-items:center;flex-wrap:wrap;gap:8px;}
 .epm-toolbar strong {font-variant-numeric:tabular-nums;font-size:1.05rem;}
 .epm-toolbar label {min-width:min(100%,215px);}
-.epm-point-workspace {display:grid;grid-template-columns:minmax(250px,1fr) minmax(0,2fr);gap:14px;align-items:start;}
 .epm-map {padding:0;overflow:hidden;}
 .epm-map-tools,.epm-legend {padding:8px 12px;}
 .epm-map-tools {position:relative;z-index:3;justify-content:flex-end;gap:10px;border-bottom:1px solid var(--border);}
@@ -59,11 +58,6 @@
 .epm-main-map :is(.epm-map-canvas,.epm-schematic) {height:clamp(475px,70vh,850px);}
 .epm-sector-symbol {pointer-events:none;z-index:0;}
 .epm-map-frame {position:relative;}
-.epm-map-popup {position:absolute;z-index:2;top:10px;right:12px;width:min(390px,calc(100% - 58px));max-height:calc(100% - 24px);
-  overflow:auto;overscroll-behavior:contain;padding:12px;background:var(--bg-surface);border:1px solid var(--border-light);
-  border-radius:10px;box-shadow:0 6px 22px #101b2b6b;overflow-wrap:anywhere;}
-.epm-map-popup-header {display:flex;align-items:flex-start;justify-content:space-between;gap:8px;}
-.epm-map-popup-header button {flex-shrink:0;}
 .epm-master-values {grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;}
 .epm-popup-metrics {display:grid;gap:5px;min-width:0;overflow-x:auto;}
 .epm-popup-metrics h4 {font-size:.81rem;font-weight:650;}
@@ -73,10 +67,6 @@
 .epm-popup-metrics thead {color:var(--text-muted);}
 .epm-popup-links {display:flex;align-items:center;flex-wrap:wrap;gap:6px 16px;font-size:.8125rem;}
 .epm-popup-links a {display:inline-flex;align-items:center;gap:4px;text-decoration:underline;text-underline-offset:3px;}
-@media (max-width:600px) {
-  .epm-map-popup {width:min(390px,calc(100% - 24px));}
-}
-.epm-map-popup .epm-thumb-grid {grid-template-columns:repeat(auto-fill,minmax(64px,1fr));}
 .epm-schematic {background-color:var(--bg-base);background-image:radial-gradient(var(--border) 1px,transparent 1px);background-size:18px 18px;}
 .epm-schematic g[role=button] {cursor:pointer;}
 .epm-marker { width:27px;height:27px;border-radius:100%;color:white;background:var(--pin);border:2px solid white;font-size:11px;font-weight:bold;box-shadow:0 1px 4px #17262a77;z-index:1; }
@@ -126,7 +116,6 @@
 .epm-cable-dialog :is(.epm-map-canvas,.epm-schematic) {height:clamp(210px,33vh,360px);}
 .epm-workspace .mapboxgl-ctrl button {display:block;padding:0;border:0;min-height:0;}
 @media(max-width:768px){
-  .epm-point-workspace{grid-template-columns:1fr}
   .epm-list ol{max-height:250px}
   .epm-workspace{padding:12px 9px 32px}
   .epm-toolbar{gap:10px}

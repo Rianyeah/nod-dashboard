@@ -200,8 +200,8 @@ export async function fetchSiteDetail(siteId, bulan, tahun, signal) {
   return data;
 }
 
-export async function searchSites(q) {
-  const { data } = await api.get('/sites/search', { params: { q } });
+export async function searchSites(q, signal) {
+  const { data } = await api.get('/sites/search', { params: { q }, signal });
   return data;
 }
 

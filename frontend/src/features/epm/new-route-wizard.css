@@ -1,0 +1,238 @@
+.epm-wizard {
+  gap: 18px;
+}
+
+.epm-wizard-steps {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+  padding: 0;
+  list-style: none;
+}
+
+.epm-wizard-steps li {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  padding: 8px 10px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  color: var(--text-muted);
+  font-size: .79rem;
+  font-weight: 600;
+}
+
+.epm-wizard-steps li[aria-current="step"] {
+  border-color: var(--primary);
+  color: var(--text-primary);
+  background: color-mix(in srgb, var(--primary) 9%, var(--bg-surface));
+}
+
+.epm-wizard-steps li[data-complete="true"] {
+  color: var(--text-primary);
+}
+
+.epm-wizard-steps li > span {
+  display: grid;
+  place-items: center;
+  flex: 0 0 24px;
+  height: 24px;
+  border: 1px solid var(--border-strong);
+  border-radius: 50%;
+  font-size: .75rem;
+}
+
+.epm-wizard-steps li[aria-current="step"] > span {
+  border-color: var(--primary);
+  background: var(--primary);
+  color: white;
+}
+
+.epm-wizard-steps li[data-complete="true"] > span {
+  border-color: var(--success);
+  color: var(--success);
+}
+
+.epm-wizard .epm-wizard-step-heading {
+  font-size: 1rem;
+}
+
+.epm-wizard-step-heading:focus {
+  outline: none;
+}
+
+.epm-wizard-sites {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+  align-items: start;
+}
+
+.epm-wizard-site {
+  display: grid;
+  min-width: 0;
+  gap: 8px;
+  padding: 12px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--surface-soft);
+  overflow-wrap: anywhere;
+}
+
+.epm-wizard-site-choice {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 12px;
+}
+
+.epm-wizard-site-choice span {
+  display: block;
+  color: var(--text-secondary);
+}
+
+.epm-wizard-search {
+  position: relative;
+  color: var(--text-muted);
+}
+
+.epm-wizard-search svg {
+  position: absolute;
+  inset: 10px auto auto 10px;
+  pointer-events: none;
+}
+
+.epm-wizard .epm-wizard-search input {
+  padding-left: 32px;
+}
+
+.epm-wizard-site-results {
+  display: grid;
+  gap: 5px;
+  max-height: 215px;
+  overflow: auto;
+  margin: 0;
+  padding: 3px;
+  list-style: none;
+}
+
+.epm-wizard-site-results li {
+  min-width: 0;
+}
+
+.epm-wizard .epm-wizard-site-results button {
+  justify-content: flex-start;
+  flex-wrap: wrap;
+  width: 100%;
+  gap: 5px 8px;
+  text-align: start;
+}
+
+.epm-wizard-modes {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.epm-wizard .epm-wizard-modes button[aria-pressed="true"] {
+  background: color-mix(in srgb, var(--primary) 9%, var(--bg-surface));
+  font-weight: 650;
+}
+
+.epm-wizard-details {
+  min-width: 0;
+  padding: 8px 12px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+}
+
+.epm-wizard-details summary {
+  padding: 3px 0;
+  font-weight: 650;
+}
+
+.epm-wizard-details-content {
+  margin-top: 12px;
+}
+
+.epm-wizard-anchor-list {
+  padding-inline-start: 1.5rem;
+  max-height: 12rem;
+  overflow: auto;
+}
+
+.epm-wizard .epm-map-canvas,
+.epm-wizard .epm-schematic {
+  height: clamp(280px, 51vh, 580px);
+}
+
+.epm-wizard-confirm,
+.epm-wizard-message {
+  padding: 10px 12px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--surface-soft);
+  overflow-wrap: anywhere;
+}
+
+.epm-wizard-message {
+  border-color: color-mix(in srgb, var(--danger) 45%, var(--border));
+}
+
+.epm-wizard-review-values {
+  padding: 12px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--surface-soft);
+}
+
+.epm-wizard-review-values dd {
+  font-weight: 650;
+}
+
+.epm-wizard-length {
+  font-size: 1.2rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.epm-wizard .epm-scroll caption {
+  font-weight: 650;
+}
+
+.epm-wizard-footer {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding-top: 12px;
+  border-top: 1px solid var(--border);
+}
+
+.epm-wizard-next {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  flex-wrap: wrap;
+  gap: 8px 12px;
+  margin-left: auto;
+}
+
+@media (max-width: 570px) {
+  .epm-wizard-sites {
+    grid-template-columns: 1fr;
+  }
+
+  .epm-wizard-steps li {
+    flex-direction: column;
+    justify-content: flex-start;
+    gap: 4px;
+    padding: 6px;
+    text-align: center;
+    font-size: .72rem;
+  }
+
+  .epm-wizard-steps li > span {
+    width: 24px;
+  }
+}
