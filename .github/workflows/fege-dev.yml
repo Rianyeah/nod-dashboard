@@ -1,0 +1,19 @@
+name: FEGE development checks
+on:
+  push:
+    branches: [codex/fege-worker-dev]
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - run: |
+          rustc --version
+          cargo --version
+          test -f backend/services/management_imports.py
+          if test -f fege-worker/Cargo.toml; then
+            cargo test --manifest-path fege-worker/Cargo.toml
+          fi
