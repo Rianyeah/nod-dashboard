@@ -21,7 +21,7 @@ jobs:
           cargo --version
           test -f backend/services/management_imports.py
           cd fege-worker
-          cargo build --release
+          cargo build --release -j 3
           python3 test.py target/release/fege
       - uses: actions/setup-python@v5
         with:
@@ -29,4 +29,21 @@ jobs:
       - run: |
           pip install fastapi httpx redis==8.0.0
           python fege-worker/integration.py fege-worker/target/release/fege
-      - run: docker build -f fege-worker/Dockerfile -t fege-dev .
+      - run: |
+          mkdir -p /tmp/fege-image
+          cp fege-worker/target/release/fege backend/services/fege_jobs.py /tmp/fege-image/
+          docker build -f fege-worker/Dockerfile -t fege-dev /tmp/fege-image
+          docker run --rm --entrypoint /usr/local/bin/fege fege-dev 2>&1 | grep "usage: fege"
+          docker run --rm --entrypoint python fege-dev -c "import redis"
+  ui:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - working-directory: frontend
+        run: |
+          npm ci
+          npm run lint
+          VITE_FEGE_DEV=1 npm run build

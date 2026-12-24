@@ -20,6 +20,7 @@ with tempfile.TemporaryDirectory() as d:
  data=list(csv.reader(open(out/'fege.csv')))
  assert len(data)==4 and data[1]==['TST001','E_TST001M21_DEMO','0/0/7/1','2026-12-13T00:00:00+07:00','0.000000','10.123456','0.000000','12.000000','999.166','1000.000']
  for i,(count,items) in enumerate([(1,[row(0,[1]*6)]),(2,[x]),(1,[row(6,[1,2,3,4,0,0])])]):
+  if i==2: items[0][2]='E_TST002_OTHER'
   write(b,count,items)
   dest=Path(d)/str(i)
   assert subprocess.run([exe,dest,a,b]).returncode and not (dest/'audit.json').exists()
