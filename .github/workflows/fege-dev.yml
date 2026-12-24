@@ -55,6 +55,9 @@ jobs:
           docker tag fege-dev "$IMAGE"
           docker push "$IMAGE"
   ui:
+    permissions:
+      contents: read
+      packages: write
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -66,3 +69,22 @@ jobs:
           npm ci
           npm run lint
           VITE_FEGE_DEV=1 npm run build
+
+      - name: Build isolated development portal
+        run: |
+          cp fege-worker/Preview.jsx frontend/src/main.jsx
+          (cd frontend && npm run build)
+          docker build -f fege-worker/Preview.Dockerfile -t fege-preview .
+          export FEGE_TEST_PASSWORD=$(openssl rand -hex 24)
+          docker run -d --name trial --env FEGE_TEST_PASSWORD -p 127.0.0.1:8102:8000 fege-preview
+          trap 'docker logs trial; docker rm -f trial' EXIT
+          curl -fsS --retry 8 --retry-connrefused --retry-all-errors --retry-delay 2 http://127.0.0.1:8102/health
+          python3 fege-worker/login_check.py
+      - name: Publish test UI
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          echo "$GH_TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
+          IMAGE=ghcr.io/rianyeah/nod-dashboard:fege-preview-$GITHUB_SHA
+          docker tag fege-preview "$IMAGE"
+          docker push "$IMAGE"
