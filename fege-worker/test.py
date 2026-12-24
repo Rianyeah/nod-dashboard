@@ -16,11 +16,10 @@ with tempfile.TemporaryDirectory() as d:
  write(b,2,[x,row(4,[1,2,3,4,999166,999166])])
  out=Path(d)/'out'
  r=json.loads(subprocess.check_output([exe,out,a,b]))
- assert [r[k] for k in ['ready','duplicate','all_zero','NIL','zero_capacity','one_way']]==[3,1,1,1,1,1]
+ assert [r[k] for k in ['ready','duplicate','all_zero','NIL','zero_capacity','one_way']]==[2,1,1,1,1,1]
  data=list(csv.reader(open(out/'fege.csv')))
- assert len(data)==4 and data[1]==['TST001','E_TST001M21_DEMO','0/0/7/1','2026-12-13T00:00:00+07:00','0.000000','10.123456','0.000000','12.000000','999.166','1000.000']
- for i,(count,items) in enumerate([(1,[row(0,[1]*6)]),(2,[x]),(1,[row(6,[1,2,3,4,0,0])])]):
-  if i==2: items[0][2]='E_TST002_OTHER'
+ assert len(data)==3 and data[1]==['TST001','E_TST001M21_DEMO','0/0/7/1','2026-12-13T00:00:00+07:00','0.000000','10.123456','0.000000','12.000000','999.166','1000.000']
+ for i,(count,items) in enumerate([(1,[row(0,[1]*6)]),(2,[x])]):
   write(b,count,items)
   dest=Path(d)/str(i)
   assert subprocess.run([exe,dest,a,b]).returncode and not (dest/'audit.json').exists()

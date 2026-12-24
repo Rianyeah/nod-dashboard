@@ -57,7 +57,7 @@ fn main()->Result<()>{
  let same:bool=db.query_row("SELECT a=?5 AND b=?6 AND c=?7 AND d=?8 AND x=?9 AND y=?10 FROM r WHERE s=?1 AND n=?2 AND p=?3 AND t=?4",params![&site[1],n,p,t,a,b,c,d,x,y],|r|r.get(0))?;
  if !same{return Err("conflicting duplicate".into())}dup+=1;continue
  }
- if x==0||y==0{bad+=1;flag("zero_capacity")?}
+ if x==0||y==0{bad+=1;flag("zero_capacity")?;continue}
  if a==0||b==0{one+=1}
  ready+=1;
  }
@@ -70,7 +70,7 @@ fn main()->Result<()>{
  db.execute_batch("COMMIT; CREATE TABLE caps AS SELECT s,n,p,min(min(x,y)) lo,max(max(x,y)) hi FROM r WHERE x>0 AND y>0 GROUP BY s,n,p; CREATE UNIQUE INDEX cp ON caps(s,n,p);")?;
  let mut w=csv::Writer::from_path(out.join("fege.part"))?;w.write_record(HEADER.split(','))?;
  {
- let mut q=db.prepare("SELECT s,n,p,t,a,b,c,d,lo,hi FROM r LEFT JOIN caps USING(s,n,p) ORDER BY s,n,p,t")?;
+ let mut q=db.prepare("SELECT s,n,p,t,a,b,c,d,lo,hi FROM r LEFT JOIN caps USING(s,n,p) WHERE x>0 AND y>0 ORDER BY s,n,p,t")?;
  let mut cur=q.query([])?;
  while let Some(r)=cur.next()?{
  let mut v=Vec::<String>::new();for i in 0..4{v.push(r.get(i)?)}
@@ -81,7 +81,7 @@ fn main()->Result<()>{
  let sites:i64=db.query_row("SELECT count(distinct s) FROM caps",[],|r|r.get(0))?;
  let ports:i64=db.query_row("SELECT count(*) FROM caps",[],|r|r.get(0))?;
  drop(db);fs::remove_file(dbpath)?;
- let summary=json!({"inputs":ranges,"raw":raw,"ready":ready,"NIL":nil,"all_zero":zeros,"duplicate":dup,"zero_capacity":bad,"one_way":one,"sites":sites,"ports":ports});
+ let summary=json!({"policy":2,"inputs":ranges,"raw":raw,"ready":ready,"NIL":nil,"all_zero":zeros,"duplicate":dup,"zero_capacity":bad,"one_way":one,"sites":sites,"ports":ports});
  fs::rename(out.join("fege.part"),out.join("fege.csv"))?;
  fs::write(out.join("audit.json"),summary.to_string())?;println!("{}",summary);Ok(())
 }

@@ -76,11 +76,12 @@ export default function FegePanel() {
       {report.inputs.map((v,i)=><div key={i} className="text-sm">File {i+1} · {v.start} – {v.end} · {v.missing_hours} jam kosong dalam rentang file</div>)}
       {new Set(report.inputs.map(v=>v.start+' '+v.end)).size>1 && <p role="alert">Periode file berbeda. Tinjau cakupan tiap kelompok site.</p>}
       <div className="flex gap-3"><Button onClick={()=>download('fege.csv')}>Unduh CSV</Button><Button variant="outline" onClick={()=>download('review.csv')}>Unduh anomali</Button></div>
-      <Button variant="outline" disabled={!!(report.NIL || report.zero_capacity || report.inputs.some(v=>v.missing_hours) || new Set(report.inputs.map(v=>v.start+' '+v.end)).size>1)} onClick={async()=>{
+      <p role="status">{report.policy !== 2 ? 'Proses ulang CSV dengan aturan terbaru.' : 'NIL dan kapasitas nol dipisahkan. Data dengan kunci sama akan diperbarui jika nilainya berubah.'}</p>
+      <Button variant="outline" disabled={report.policy !== 2 || report.inputs.some(v=>v.missing_hours)} onClick={async()=>{
         try {
           setError('');
           const {data: result}=await api.post(base+'/'+job+'/commit',{}, {timeout:150000});
-          setReceipt('Baris baru '+result.inserted+' · Sudah ada '+result.unchanged);
+          setReceipt('Baris baru '+result.inserted+' · Diperbarui '+result.updated+' · Tetap '+result.unchanged);
         } catch(e) {setError(e.response?.data?.detail || 'Impor uji gagal. Periksa status sebelum mengulangi.');}
       }}>Commit ke database uji</Button>
       <p role="status">{receipt}</p>

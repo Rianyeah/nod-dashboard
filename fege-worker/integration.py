@@ -54,7 +54,7 @@ with tempfile.TemporaryDirectory() as folder:
             print(result['state'],result['audit'],flush=True)
             assert result['state']=='review'
             r=result['audit']
-            assert [r[k] for k in ['raw','ready','sites','ports','all_zero','NIL','zero_capacity','one_way']]==[712522,266523,1055,1069,444553,1446,27,1494]
+            assert [r[k] for k in ['raw','ready','sites','ports','all_zero','NIL','zero_capacity','one_way']]==[712522,266496,1055,1069,444553,1446,27,1467]
             assert len(result['preview'])==25
             assert client.get(url+'/files/review.csv').status_code==200
     finally:
@@ -73,7 +73,7 @@ with tempfile.TemporaryDirectory() as folder:
     asyncio.run(init())
     from services.fege_jobs import run_one, QUEUE, ACTIVE
     with TestClient(app) as client:
-        assert client.post(url+'/commit').status_code==409
+        assert client.post(url+'/commit').json()['inserted']==266496
         db=connection()
         def process(speed):
             with raw.open() as stream:
@@ -85,7 +85,7 @@ with tempfile.TemporaryDirectory() as folder:
             run_one(db,db.rpoplpush(QUEUE,ACTIVE))
             return endpoint+'/commit'
         clean=process(10)
-        assert client.post(clean).json()==dict(inserted=1,unchanged=0)
-        assert client.post(clean).json()==dict(inserted=0,unchanged=1)
-        assert client.post(process(11)).status_code==409
-        print('PostgreSQL staging, replay, conflict and anomaly rejection passed')
+        assert client.post(clean).json()==dict(updated=0,inserted=1,unchanged=0)
+        assert client.post(clean).json()==dict(updated=0,inserted=0,unchanged=1)
+        assert client.post(process(11)).json()==dict(inserted=0,updated=1,unchanged=0)
+        print('PostgreSQL staging, replay, updates and anomaly exclusion passed')
