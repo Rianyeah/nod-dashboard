@@ -93,3 +93,37 @@ def download(job: UUID, name: str, actor=admin):
     if meta["state"] != "review" or name not in {"fege.csv","review.csv"}:
         raise HTTPException(404)
     return FileResponse(ROOT/job.hex/UUID(meta["output"]).hex/name,filename=name,media_type="text/csv")
+
+@router.post("/{job}/commit")
+async def commit_dev(job: UUID, actor=admin):
+    import asyncpg
+    from pathlib import Path
+    dsn = os.environ.get("FEGE_DEV_DATABASE_URL")
+    if not dsn:
+        raise HTTPException(503, "Database uji belum dikonfigurasi")
+    meta = await run_in_threadpool(owned, connection(), job, actor)
+    if meta["state"] != "review":
+        raise HTTPException(409, "Hasil belum tersedia")
+    audit = json.loads(meta["audit"])
+    periods = {(v["start"], v["end"]) for v in audit["inputs"]}
+    if audit["NIL"] or audit["zero_capacity"] or any(v["missing_hours"] for v in audit["inputs"]) or len(periods) != 1:
+        raise HTTPException(409, "Anomali atau rentang berbeda. Periksa CSV sebelum impor.")
+    path = ROOT/job.hex/UUID(meta["output"]).hex/"fege.csv"
+    conn = await asyncpg.connect(dsn, timeout=10, command_timeout=120)
+    try:
+        async with conn.transaction():
+            await conn.execute("CREATE TEMP TABLE stage (LIKE fege_dev.imported INCLUDING INDEXES) ON COMMIT DROP")
+            await conn.copy_to_table("stage", source=Path(path), format="csv", header=True)
+            if await conn.fetchval("SELECT count(*) FROM stage") != audit["ready"]:
+                raise HTTPException(409, "Jumlah staging salah")
+            inserted = await conn.fetchval("""
+                WITH ins AS (INSERT INTO fege_dev.imported SELECT * FROM stage
+                ON CONFLICT (site_id, measured_at, ne_name, port) DO NOTHING RETURNING 1)
+                SELECT count(*) FROM ins""")
+            if await conn.fetchval("""SELECT EXISTS (
+                SELECT 1 FROM stage s JOIN fege_dev.imported d USING (site_id,measured_at,ne_name,port)
+                WHERE ROW(s.*) IS DISTINCT FROM ROW(d.*))"""):
+                raise HTTPException(409, "Konflik nilai. Transaksi dibatalkan.")
+        return {"inserted": inserted, "unchanged": audit["ready"]-inserted}
+    finally:
+        await conn.close()

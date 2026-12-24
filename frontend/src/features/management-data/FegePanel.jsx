@@ -14,6 +14,7 @@ export default function FegePanel() {
   const [files, setFiles] = useState([]);
   const [busy, setBusy] = useState(false);
   const [progress, setProgress] = useState(0);
+  const [receipt,setReceipt]=useState('');
   const [error, setError] = useState('');
   useEffect(() => {
     if (!job) return;
@@ -33,7 +34,7 @@ export default function FegePanel() {
     return () => { mounted = false; clearTimeout(timer); };
   }, [job]);
   async function send() {
-    setBusy(true); setError(''); setData(null); setProgress(0);
+    setReceipt(''); setBusy(true); setError(''); setData(null); setProgress(0);
     try {
       const sizes = files.map(f => f.size);
       const total = sizes.reduce((a,b) => a+b, 0);
@@ -75,6 +76,14 @@ export default function FegePanel() {
       {report.inputs.map((v,i)=><div key={i} className="text-sm">File {i+1} · {v.start} – {v.end} · {v.missing_hours} jam kosong dalam rentang file</div>)}
       {new Set(report.inputs.map(v=>v.start+' '+v.end)).size>1 && <p role="alert">Periode file berbeda. Tinjau cakupan tiap kelompok site.</p>}
       <div className="flex gap-3"><Button onClick={()=>download('fege.csv')}>Unduh CSV</Button><Button variant="outline" onClick={()=>download('review.csv')}>Unduh anomali</Button></div>
+      <Button variant="outline" disabled={!!(report.NIL || report.zero_capacity || report.inputs.some(v=>v.missing_hours) || new Set(report.inputs.map(v=>v.start+' '+v.end)).size>1)} onClick={async()=>{
+        try {
+          setError('');
+          const {data: result}=await api.post(base+'/'+job+'/commit',{}, {timeout:150000});
+          setReceipt('Baris baru '+result.inserted+' · Sudah ada '+result.unchanged);
+        } catch(e) {setError(e.response?.data?.detail || 'Impor uji gagal. Periksa status sebelum mengulangi.');}
+      }}>Commit ke database uji</Button>
+      <p role="status">{receipt}</p>
       <div className="max-h-80 overflow-auto"><table className="whitespace-nowrap text-left text-xs"><thead><tr>{Object.keys(data.preview[0] || {}).map(k=><th key={k} className="p-2">{k}</th>)}</tr></thead><tbody>{data.preview.map((row,i)=><tr key={i}>{Object.entries(row).map(([k,v])=><td className="p-2" key={k}>{v}</td>)}</tr>)}</tbody></table></div>
     </>}
   </section>;

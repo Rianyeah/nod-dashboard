@@ -60,3 +60,32 @@ with tempfile.TemporaryDirectory() as folder:
     finally:
         worker.terminate()
         worker.wait()
+
+    import asyncio, asyncpg
+    async def init():
+        con=await asyncpg.connect(os.environ['FEGE_DEV_DATABASE_URL'])
+        await con.execute("""create schema fege_dev;
+          create table fege_dev.imported(site_id text,ne_name text,port text,measured_at timestamptz,
+          tx_mean_mbps numeric,rx_mean_mbps numeric,tx_max_mbps numeric,rx_max_mbps numeric,
+          period_capacity_min_mbps numeric,period_capacity_max_mbps numeric,
+          primary key(site_id,measured_at,ne_name,port))""")
+        await con.close()
+    asyncio.run(init())
+    from services.fege_jobs import run_one, QUEUE, ACTIVE
+    with TestClient(app) as client:
+        assert client.post(url+'/commit').status_code==409
+        db=connection()
+        def process(speed):
+            with raw.open() as stream:
+                lines=[next(stream) for _ in range(2)]
+            payload=(lines[0].replace('712,522','1')+lines[1]+f'2026-12-13 00:00:00,60,E_TST001_SITE,"Cabinet No.=0, Subrack No.=0, Slot No.=7, Port No.=1, Subboard Type=BASE_BOARD",{speed},20,30,40,1000000,1000000\n').encode()
+            jid=client.post('/fege',json={'sizes':[len(payload)]}).json()['job']
+            endpoint='/fege/'+jid
+            assert client.post(endpoint+'/chunks/0?offset=0',content=payload).status_code==200
+            run_one(db,db.rpoplpush(QUEUE,ACTIVE))
+            return endpoint+'/commit'
+        clean=process(10)
+        assert client.post(clean).json()==dict(inserted=1,unchanged=0)
+        assert client.post(clean).json()==dict(inserted=0,unchanged=1)
+        assert client.post(process(11)).status_code==409
+        print('PostgreSQL staging, replay, conflict and anomaly rejection passed')

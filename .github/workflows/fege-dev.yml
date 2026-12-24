@@ -8,11 +8,22 @@ jobs:
   test:
     runs-on: ubuntu-latest
     timeout-minutes: 15
+    permissions:
+      contents: read
+      packages: write
     services:
+      pg:
+        image: postgres:16-alpine
+        ports: ['5432:5432']
+        env:
+          POSTGRES_USER: test
+          POSTGRES_PASSWORD: test
+          POSTGRES_DB: test
       redis:
         image: redis:7-alpine
         ports: ['6379:6379']
     env:
+      FEGE_DEV_DATABASE_URL: postgresql://test:test@127.0.0.1:5432/test
       FEGE_REDIS_URL: redis://127.0.0.1:6379/0
     steps:
       - uses: actions/checkout@v4
@@ -27,7 +38,7 @@ jobs:
         with:
           python-version: '3.12'
       - run: |
-          pip install fastapi httpx redis==8.0.0
+          pip install asyncpg fastapi httpx redis==8.0.0
           python fege-worker/integration.py fege-worker/target/release/fege
       - run: |
           mkdir -p /tmp/fege-image
@@ -35,6 +46,14 @@ jobs:
           docker build -f fege-worker/Dockerfile -t fege-dev /tmp/fege-image
           docker run --rm --entrypoint /usr/local/bin/fege fege-dev 2>&1 | grep "usage: fege"
           docker run --rm --entrypoint python fege-dev -c "import redis"
+      - name: Publish FEGE worker development image
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          echo "$GH_TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
+          IMAGE=ghcr.io/rianyeah/nod-dashboard:fege-dev-$GITHUB_SHA
+          docker tag fege-dev "$IMAGE"
+          docker push "$IMAGE"
   ui:
     runs-on: ubuntu-latest
     steps:
