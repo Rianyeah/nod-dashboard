@@ -8,6 +8,12 @@ jobs:
   test:
     runs-on: ubuntu-latest
     timeout-minutes: 15
+    services:
+      redis:
+        image: redis:7-alpine
+        ports: ['6379:6379']
+    env:
+      FEGE_REDIS_URL: redis://127.0.0.1:6379/0
     steps:
       - uses: actions/checkout@v4
       - run: |
@@ -17,3 +23,10 @@ jobs:
           cd fege-worker
           cargo build --release
           python3 test.py target/release/fege
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: |
+          pip install fastapi httpx redis==8.0.0
+          python fege-worker/integration.py fege-worker/target/release/fege
+      - run: docker build -f fege-worker/Dockerfile -t fege-dev .
