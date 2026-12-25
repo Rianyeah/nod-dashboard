@@ -52,7 +52,7 @@ import FegePanel from '../features/management-data/FegePanel';
 
 const TABS = [
   { key: 'imports', label: 'Imports', icon: FileSpreadsheet },
-  ...(import.meta.env.VITE_FEGE_DEV === '1' ? [{key:'fege',label:'FEGE / BW',icon: Upload,permission:'management_data:write'}] : []),
+  ...(import.meta.env.VITE_FEGE_ENABLED === '1' ? [{key:'fege',label:'FEGE / BW',icon: Upload,permission:'management_data:write'}] : []),
   { key: 'aliases', label: 'PIC Aliases', icon: KeyRound },
   { key: 'thresholds', label: 'Threshold Configuration', icon: SlidersHorizontal },
   { key: 'users', label: 'Users & Roles', icon: Users, permission: 'users:manage' },
@@ -449,7 +449,7 @@ export default function ManagementDataPage() {
         {error && <Alert className="border-red-500/25 bg-red-500/10"><AlertTitle>Gagal memuat Management Data</AlertTitle><AlertDescription>{error}</AlertDescription></Alert>}
         {loading ? <div className="glass-card flex min-h-56 items-center justify-center text-sm text-[var(--text-muted)]"><LoaderCircle className="mr-2 size-4 animate-spin" /> Memuat data...</div> : null}
         {!loading && activeTab === 'imports' ? <ImportsPanel targets={targets} history={history} onRefresh={refreshImports} /> : null}
-        {!loading && activeTab === 'fege' ? <FegePanel /> : null}
+        {!loading && activeTab === 'fege' && hasPermission('management_data:write') ? <FegePanel production /> : null}
         {!loading && activeTab === 'aliases' ? <AliasesPanel aliases={aliases} onRefresh={refreshAliases} /> : null}
         {!loading && activeTab === 'thresholds' ? <ReportingThresholdConfiguration /> : null}
         {!loading && activeTab === 'users' && hasPermission('users:manage') ? <UsersPanel users={users} onRefresh={refreshUsers} /> : null}

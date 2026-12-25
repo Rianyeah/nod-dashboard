@@ -1,4 +1,4 @@
-"""Shared job protocol for the development API and single FEGE consumer."""
+"""Shared job protocol for the dashboard API and single FEGE consumer."""
 import csv
 import json
 import os
@@ -10,7 +10,8 @@ from uuid import UUID, uuid4
 from redis import Redis
 
 ROOT = Path(os.environ.get("FEGE_DIR", "/data/fege"))
-QUEUE = "nod:dev:fege:queue"
+PRODUCTION = os.getenv("FEGE_MODE") == "production"
+QUEUE = "nod:prod:fege:queue" if PRODUCTION else "nod:dev:fege:queue"
 ACTIVE = QUEUE + ":active"
 
 
@@ -65,7 +66,18 @@ def run_one(db, job):
 if __name__ == "__main__":
     db = connection()
     # One replica. Resume an interrupted attempt before consuming new jobs.
+    cleanup_at = 0
     while True:
+        if PRODUCTION and time.monotonic() >= cleanup_at:
+            # Remove only expired batch directories. Never follow a symlink.
+            import shutil
+            import re
+            cleanup_at = time.monotonic() + 900
+            for folder in ROOT.glob("*"):
+                if not re.fullmatch("[0-9a-f]{32}", folder.name) or folder.is_symlink():
+                    continue
+                if time.time() - folder.stat().st_mtime > 86400 and not db.exists(key(folder.name)):
+                    shutil.rmtree(folder, ignore_errors=True)
         pending = db.lindex(ACTIVE, 0) or db.brpoplpush(QUEUE, ACTIVE, timeout=4)
         if pending:
             run_one(db, pending)

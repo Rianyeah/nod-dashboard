@@ -89,3 +89,26 @@ with tempfile.TemporaryDirectory() as folder:
         assert client.post(clean).json()==dict(updated=0,inserted=0,unchanged=1)
         assert client.post(process(11)).json()==dict(inserted=0,updated=1,unchanged=0)
         print('PostgreSQL staging, replay, updates and anomaly exclusion passed')
+
+        # Only exercise the production path against the disposable CI database.
+        from sqlalchemy.ext.asyncio import create_async_engine
+        from sqlalchemy.pool import NullPool
+        import routers.fege as routes
+        dsn=os.environ["FEGE_DEV_DATABASE_URL"]
+        assert dsn=="postgresql://test:test@127.0.0.1:5432/test"
+        async def prepare():
+            con=await asyncpg.connect(dsn)
+            await con.execute("CREATE TABLE public.nop_sidoarjo_fege_hourly (LIKE fege_dev.imported INCLUDING ALL)")
+            await con.close()
+        asyncio.run(prepare())
+        sys.modules["database"]=types.SimpleNamespace(engine=create_async_engine(
+            dsn.replace("postgresql://","postgresql+asyncpg://"),poolclass=NullPool))
+        routes.PRODUCTION=True
+        assert client.post(clean).status_code==409
+        def confirmed(path):
+            return client.post(path,params={"confirm":path.split("/")[-2]})
+        assert confirmed(clean).json()==dict(inserted=1,updated=0,unchanged=0)
+        assert confirmed(clean).json()==dict(inserted=0,updated=0,unchanged=1)
+        assert confirmed(process(12)).json()==dict(inserted=0,updated=1,unchanged=0)
+        assert confirmed(url+'/commit').json()['inserted']==266496
+        print('Production confirmation, SQLAlchemy, full batch, replay and update passed')

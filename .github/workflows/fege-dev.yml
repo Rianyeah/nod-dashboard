@@ -1,7 +1,7 @@
 name: FEGE development checks
 on:
   push:
-    branches: [codex/fege-worker-dev]
+    branches: [codex/fege-worker-dev, codex/fege-production]
 permissions:
   contents: read
 jobs:
@@ -38,7 +38,7 @@ jobs:
         with:
           python-version: '3.12'
       - run: |
-          pip install asyncpg fastapi httpx redis==8.0.0
+          pip install sqlalchemy greenlet asyncpg fastapi httpx redis==8.0.0
           python fege-worker/integration.py fege-worker/target/release/fege
       - run: |
           mkdir -p /tmp/fege-image
@@ -68,7 +68,7 @@ jobs:
         run: |
           npm ci
           npm run lint
-          VITE_FEGE_DEV=1 npm run build
+          VITE_FEGE_ENABLED=1 npm run build
 
       - name: Build isolated development portal
         run: |
