@@ -33,6 +33,7 @@ def create(batch: Batch, actor=admin):
     db = connection()
     if PRODUCTION:
         import shutil
+        ROOT.mkdir(exist_ok=True, parents=True)
         if shutil.disk_usage(ROOT).free < 4 * sum(batch.sizes) + 2 * 1024**3:
             raise HTTPException(507, "Ruang penyimpanan sementara tidak cukup")
     (ROOT / job).mkdir(parents=True, mode=0o700)
