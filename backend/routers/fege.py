@@ -33,7 +33,15 @@ def create(batch: Batch, actor=admin):
     db = connection()
     if PRODUCTION:
         import shutil
-        ROOT.mkdir(exist_ok=True, parents=True)
+        if not ROOT.parent.is_dir():
+            raise HTTPException(503, "Volume FEGE belum tersedia")
+        try:
+            ROOT.mkdir(mode=0o700)
+        except FileExistsError:
+            pass
+        else:
+            if os.getuid() == 0:
+                os.chown(ROOT, 10001, 10001)
         if shutil.disk_usage(ROOT).free < 4 * sum(batch.sizes) + 2 * 1024**3:
             raise HTTPException(507, "Ruang penyimpanan sementara tidak cukup")
     (ROOT / job).mkdir(parents=True, mode=0o700)

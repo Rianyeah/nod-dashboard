@@ -34,7 +34,7 @@ COPY --from=frontend-build /app/frontend/dist ./frontend/dist
 WORKDIR /app/backend
 
 ENV FEGE_MODE=production \
-    FEGE_DIR=/run/nod-fege/batches \
+    FEGE_DIR=/run/nod-fege/batches/jobs \
     FEGE_REDIS_URL=unix:///run/nod-fege/queue/redis.sock?protocol=2
 EXPOSE 8000
 

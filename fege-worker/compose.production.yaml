@@ -16,7 +16,7 @@ services:
     restart: unless-stopped
     environment:
       FEGE_MODE: production
-      FEGE_DIR: /run/nod-fege/batches
+      FEGE_DIR: /run/nod-fege/batches/jobs
       FEGE_REDIS_URL: unix:///run/nod-fege/queue/redis.sock?protocol=2
     volumes:
       - /srv/nod-fege-prod/queue:/run/nod-fege/queue:ro
