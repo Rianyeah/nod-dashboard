@@ -2,7 +2,13 @@ services:
   fege-queue-prod:
     image: redis:7-alpine
     restart: unless-stopped
-    command: ["redis-server", "--port", "0", "--unixsocket", "/data/redis.sock", "--unixsocketperm", "777", "--appendonly", "yes", "--maxmemory", "64mb", "--maxmemory-policy", "noeviction"]
+    command:
+      - sh
+      - -ec
+      - |
+        chgrp 10001 /data
+        chmod 2770 /data
+        exec docker-entrypoint.sh redis-server --port 0 --unixsocket /data/redis.sock --unixsocketperm 770 --appendonly yes --maxmemory 64mb --maxmemory-policy noeviction
     volumes:
       - /srv/nod-fege-prod/queue:/data
     mem_limit: 128m

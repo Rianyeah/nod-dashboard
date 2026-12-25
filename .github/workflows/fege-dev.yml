@@ -46,6 +46,13 @@ jobs:
           docker build -f fege-worker/Dockerfile -t fege-dev /tmp/fege-image
           docker run --rm --entrypoint /usr/local/bin/fege fege-dev 2>&1 | grep "usage: fege"
           docker run --rm --entrypoint python fege-dev -c "import redis"
+      - name: Verify private queue and worker as deployed
+        run: |
+          sed 's|ghcr.io/rianyeah/nod-dashboard:fege-dev-.*|fege-dev:latest|;s|/srv/nod-fege-prod|/tmp/nod-fege-ci|g' fege-worker/compose.production.yaml > /tmp/fege-ci.yaml
+          export COMPOSE_FILE=/tmp/fege-ci.yaml
+          trap 'docker compose logs --tail 15; docker compose down' EXIT
+          docker compose up -d --wait --wait-timeout 90
+          docker compose exec -T fege-worker-prod python -c "import os,redis; db=redis.Redis.from_url(os.environ['FEGE_REDIS_URL']); assert db.ping() and db.config_get('port')['port']=='0'"
       - name: Publish FEGE worker development image
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
