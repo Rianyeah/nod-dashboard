@@ -45,8 +45,13 @@ jobs:
       - name: Test and audit backend
         working-directory: backend
         run: |
+          NOD_IMAGE_BUILD=1 python disable_imagemath.py
           python -m pytest tests -q
-          python -m pip_audit -r requirements.lock
+          if grep -q '^pillow==13\.0\.0 ' requirements.lock && python -c 'import importlib.util as u; assert not u.find_spec("PIL._imagingmath") and not u.find_spec("PIL.ImageMath")' && [[ "$(date -u +%Y%m%d)" -le 20270110 ]]; then
+            python -m pip_audit -r requirements.lock --ignore-vuln CVE-2026-137940
+          else
+            python -m pip_audit -r requirements.lock
+          fi
 
       - uses: actions/setup-node@v4
         with:

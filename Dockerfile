@@ -11,7 +11,7 @@ RUN case "$VITE_MAPBOX_TOKEN" in \
       "") echo "ERROR: VITE_MAPBOX_TOKEN is missing. Configure GitHub Actions repository variable VITE_MAPBOX_TOKEN." >&2; exit 1 ;; \
       *) echo "ERROR: VITE_MAPBOX_TOKEN must be a public token starting with pk. Configure GitHub Actions repository variable VITE_MAPBOX_TOKEN." >&2; exit 1 ;; \
     esac
-RUN npm run build
+RUN VITE_FEGE_ENABLED=1 npm run build
 
 # Stage 2: Python backend + serve frontend dist
 FROM python:3.12-slim
@@ -27,12 +27,16 @@ RUN pip install --no-cache-dir --require-hashes -r requirements.lock
 
 # Copy backend
 COPY backend/ ./backend/
+RUN NOD_IMAGE_BUILD=1 python backend/disable_imagemath.py
 
 # Copy frontend build output
 COPY --from=frontend-build /app/frontend/dist ./frontend/dist
 
 WORKDIR /app/backend
 
+ENV FEGE_MODE=production \
+    FEGE_DIR=/run/nod-fege/batches/jobs \
+    FEGE_REDIS_URL=unix:///run/nod-fege/queue/redis.sock?protocol=2
 EXPOSE 8000
 
 CMD ["uvicorn", "main:app", "--host", "0.0.0.0", "--port", "8000"]

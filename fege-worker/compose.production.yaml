@@ -1,0 +1,39 @@
+services:
+  fege-queue-prod:
+    image: redis:7-alpine
+    restart: unless-stopped
+    command:
+      - sh
+      - -ec
+      - |
+        chgrp 10001 /data
+        chmod 2770 /data
+        exec docker-entrypoint.sh redis-server --port 0 --unixsocket /data/redis.sock --unixsocketperm 770 --appendonly yes --maxmemory 64mb --maxmemory-policy noeviction
+    volumes:
+      - /srv/nod-fege-prod/queue:/data
+    mem_limit: 128m
+    healthcheck:
+      test: ["CMD", "redis-cli", "-s", "/data/redis.sock", "ping"]
+      interval: 10s
+      timeout: 4s
+      retries: 5
+  fege-worker-prod:
+    image: ghcr.io/rianyeah/nod-dashboard:fege-dev-4aee21157c922d33285b4f3d3b4267b8578657f9
+    restart: unless-stopped
+    environment:
+      FEGE_MODE: production
+      FEGE_DIR: /run/nod-fege/batches/jobs
+      FEGE_REDIS_URL: unix:///run/nod-fege/queue/redis.sock?protocol=2
+    volumes:
+      - /srv/nod-fege-prod/queue:/run/nod-fege/queue:ro
+      - /srv/nod-fege-prod/batches:/run/nod-fege/batches
+    cpus: 0.5
+    mem_limit: 384m
+    depends_on:
+      fege-queue-prod:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "python", "-c", "import os,redis; assert redis.Redis.from_url(os.environ['FEGE_REDIS_URL']).ping() and os.access('/usr/local/bin/fege',os.X_OK)"]
+      interval: 20s
+      timeout: 5s
+      retries: 4

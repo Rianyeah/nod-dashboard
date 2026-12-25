@@ -1,0 +1,99 @@
+name: FEGE development checks
+on:
+  push:
+    branches: [codex/fege-worker-dev, codex/fege-production]
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+      packages: write
+    services:
+      pg:
+        image: postgres:16-alpine
+        ports: ['5432:5432']
+        env:
+          POSTGRES_USER: test
+          POSTGRES_PASSWORD: test
+          POSTGRES_DB: test
+      redis:
+        image: redis:7-alpine
+        ports: ['6379:6379']
+    env:
+      FEGE_DEV_DATABASE_URL: postgresql://test:test@127.0.0.1:5432/test
+      FEGE_REDIS_URL: redis://127.0.0.1:6379/0
+    steps:
+      - uses: actions/checkout@v4
+      - run: |
+          rustc --version
+          cargo --version
+          test -f backend/services/management_imports.py
+          cd fege-worker
+          cargo build --release -j 3
+          python3 test.py target/release/fege
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: |
+          pip install sqlalchemy greenlet asyncpg fastapi httpx redis==8.0.0
+          python fege-worker/integration.py fege-worker/target/release/fege
+      - run: |
+          mkdir -p /tmp/fege-image
+          cp fege-worker/target/release/fege backend/services/fege_jobs.py /tmp/fege-image/
+          docker build -f fege-worker/Dockerfile -t fege-dev /tmp/fege-image
+          docker run --rm --entrypoint /usr/local/bin/fege fege-dev 2>&1 | grep "usage: fege"
+          docker run --rm --entrypoint python fege-dev -c "import redis"
+      - name: Verify private queue and worker as deployed
+        run: |
+          sed 's|ghcr.io/rianyeah/nod-dashboard:fege-dev-.*|fege-dev:latest|;s|/srv/nod-fege-prod|/tmp/nod-fege-ci|g' fege-worker/compose.production.yaml > /tmp/fege-ci.yaml
+          export COMPOSE_FILE=/tmp/fege-ci.yaml
+          trap 'docker compose logs --tail 15; docker compose down' EXIT
+          docker compose up -d --wait --wait-timeout 90
+          docker compose exec -T fege-worker-prod python -c "import os,redis; db=redis.Redis.from_url(os.environ['FEGE_REDIS_URL']); assert db.ping() and db.config_get('port')['port']=='0'"
+      - name: Publish FEGE worker development image
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          echo "$GH_TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
+          IMAGE=ghcr.io/rianyeah/nod-dashboard:fege-dev-$GITHUB_SHA
+          docker tag fege-dev "$IMAGE"
+          docker push "$IMAGE"
+  ui:
+    permissions:
+      contents: read
+      packages: write
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - working-directory: frontend
+        run: |
+          npm ci
+          node --test src/__tests__/*.test.js
+          npm run audit:production
+          npm run lint
+          VITE_FEGE_ENABLED=1 npm run build
+
+      - name: Build isolated development portal
+        run: |
+          cp fege-worker/Preview.jsx frontend/src/main.jsx
+          (cd frontend && npm run build)
+          docker build -f fege-worker/Preview.Dockerfile -t fege-preview .
+          export FEGE_TEST_PASSWORD=$(openssl rand -hex 24)
+          docker run -d --name trial --env FEGE_TEST_PASSWORD -p 127.0.0.1:8102:8000 fege-preview
+          trap 'docker logs trial; docker rm -f trial' EXIT
+          curl -fsS --retry 8 --retry-connrefused --retry-all-errors --retry-delay 2 http://127.0.0.1:8102/health
+          python3 fege-worker/login_check.py
+      - name: Publish test UI
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          echo "$GH_TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
+          IMAGE=ghcr.io/rianyeah/nod-dashboard:fege-preview-$GITHUB_SHA
+          docker tag fege-preview "$IMAGE"
+          docker push "$IMAGE"

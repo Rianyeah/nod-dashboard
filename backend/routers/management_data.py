@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import os
 from uuid import uuid4
 
 from fastapi import APIRouter, Depends, File, Form, HTTPException, Query, Request, UploadFile, status
@@ -32,6 +33,11 @@ from user_store import AppUser, ROLES
 
 
 router = APIRouter(prefix="/management-data", tags=["Management Data"])
+
+
+if os.getenv("FEGE_MODE") == "production" or os.getenv("FEGE_DEV_ENABLED") == "1":
+    from routers.fege import router as fege_router
+    router.include_router(fege_router)
 
 
 class AliasInput(BaseModel):
