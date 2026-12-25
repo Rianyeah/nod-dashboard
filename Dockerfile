@@ -27,6 +27,7 @@ RUN pip install --no-cache-dir --require-hashes -r requirements.lock
 
 # Copy backend
 COPY backend/ ./backend/
+RUN NOD_IMAGE_BUILD=1 python backend/disable_imagemath.py
 
 # Copy frontend build output
 COPY --from=frontend-build /app/frontend/dist ./frontend/dist
